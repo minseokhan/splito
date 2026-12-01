@@ -331,14 +331,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "age14_confirmed_at": string | null,"ai_notice_ack_at": string | null,"avatar_url": string | null,"created_at": string,"deleted_at": string | null,"id": string,"marketing_opt_in": boolean,"marketing_opt_in_at": string | null,"nickname": string,"overseas_notice_ack_at": string | null,"push_enabled": boolean,"terms_agreed_at": string | null,"terms_version": string | null
+                    "age14_confirmed_at": string | null,"ai_notice_ack_at": string | null,"avatar_url": string | null,"created_at": string,"deleted_at": string | null,"id": string,"marketing_opt_in": boolean,"marketing_opt_in_at": string | null,"nickname": string,"overseas_notice_ack_at": string | null,"push_budget": boolean,"push_enabled": boolean,"push_expense": boolean,"push_room": boolean,"push_settle": boolean,"terms_agreed_at": string | null,"terms_version": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age14_confirmed_at"?: string | null,"ai_notice_ack_at"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id": string,"marketing_opt_in"?: boolean,"marketing_opt_in_at"?: string | null,"nickname"?: string,"overseas_notice_ack_at"?: string | null,"push_enabled"?: boolean,"terms_agreed_at"?: string | null,"terms_version"?: string | null
+                    "age14_confirmed_at"?: string | null,"ai_notice_ack_at"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id": string,"marketing_opt_in"?: boolean,"marketing_opt_in_at"?: string | null,"nickname"?: string,"overseas_notice_ack_at"?: string | null,"push_budget"?: boolean,"push_enabled"?: boolean,"push_expense"?: boolean,"push_room"?: boolean,"push_settle"?: boolean,"terms_agreed_at"?: string | null,"terms_version"?: string | null
                   }
                   Update: {
-                    "age14_confirmed_at"?: string | null,"ai_notice_ack_at"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"marketing_opt_in"?: boolean,"marketing_opt_in_at"?: string | null,"nickname"?: string,"overseas_notice_ack_at"?: string | null,"push_enabled"?: boolean,"terms_agreed_at"?: string | null,"terms_version"?: string | null
+                    "age14_confirmed_at"?: string | null,"ai_notice_ack_at"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"marketing_opt_in"?: boolean,"marketing_opt_in_at"?: string | null,"nickname"?: string,"overseas_notice_ack_at"?: string | null,"push_budget"?: boolean,"push_enabled"?: boolean,"push_expense"?: boolean,"push_room"?: boolean,"push_settle"?: boolean,"terms_agreed_at"?: string | null,"terms_version"?: string | null
                   }
                   Relationships: [
                     
@@ -743,14 +743,14 @@ isOneToOne: true
                   ]
                 },"trip_budgets": {
                   Row: {
-                    "alloc": NonNullable<Json>,"alloc_mode": string,"applied_plan": Json | null,"room_id": string,"total_krw": number,"updated_at": string,"user_id": string
+                    "alert80_at": string | null,"alloc": NonNullable<Json>,"alloc_mode": string,"applied_plan": Json | null,"room_id": string,"total_krw": number,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alloc"?: NonNullable<Json>,"alloc_mode"?: string,"applied_plan"?: Json | null,"room_id": string,"total_krw": number,"updated_at"?: string,"user_id": string
+                    "alert80_at"?: string | null,"alloc"?: NonNullable<Json>,"alloc_mode"?: string,"applied_plan"?: Json | null,"room_id": string,"total_krw": number,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "alloc"?: NonNullable<Json>,"alloc_mode"?: string,"applied_plan"?: Json | null,"room_id"?: string,"total_krw"?: number,"updated_at"?: string,"user_id"?: string
+                    "alert80_at"?: string | null,"alloc"?: NonNullable<Json>,"alloc_mode"?: string,"applied_plan"?: Json | null,"room_id"?: string,"total_krw"?: number,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -852,7 +852,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "_push":
-{ Args: { "p_body": string,"p_path": string,"p_targets": (string)[],"p_title": string }; Returns: undefined
+{ Args: { "p_body": string,"p_category": string,"p_path": string,"p_targets": (string)[],"p_title": string }; Returns: undefined
                            },
 "_push_krw":
 { Args: { "p_amount": number }; Returns: string

@@ -37,6 +37,7 @@ export type FeedRow = {
   category: CategoryCode;
   scheduleId: string | null; // 패키지 일정 연결. 정산·예산 계산은 이 값을 보지 않는다.
   flags: string[]; // 'auto_prepay' | 'budget_excluded' 같은 표시용 태그
+  itemNames: string[]; // 일정표 품목 요약용('라멘 ×2'). 2개 이상이면 수량을 붙인다(노션 45번)
 };
 
 // 이 자리 정산 한 건. 금액은 서버가 계산하지 않고 박스 원화를 그대로 준다 —
@@ -351,7 +352,8 @@ export const api = {
 
   // 비용 때문에 자동 재시도하지 않는다(ARCHITECTURE §5.2). 사용자가 signal로 취소하면 원래 에러를 그대로 던진다.
   async parseExpense(
-    req: { roomId: RoomId; kind: 'image' | 'text' | 'ocr'; storagePath?: string; text?: string; baseCurrency: string; roomStartDate?: string },
+    req: { roomId: RoomId; kind: 'image' | 'text' | 'ocr'; storagePath?: string; text?: string; baseCurrency: string; roomStartDate?: string;
+      schedules?: { date: string; title: string }[] },
     signal?: AbortSignal,
   ): Promise<ParseResult> {
     const { data, error } = await supabase.functions.invoke<ParseResult>('parse-expense', {
@@ -362,6 +364,7 @@ export const api = {
         text: req.text,
         base_currency: req.baseCurrency,
         room_start_date: req.roomStartDate,
+        schedules: req.schedules,
       },
       signal,
       timeout: PARSE_TIMEOUT_MS,
@@ -449,12 +452,13 @@ export const api = {
       await supabase
         .from('expenses')
         .select(
-          'id, merchant, paid_local_date, paid_local_time, created_at, currency, amount_original, krw_amount, fx_source, source, payer_kind, payer_member_id, created_by, needs_review, visibility, category, schedule_id, flags',
+          'id, merchant, paid_local_date, paid_local_time, created_at, currency, amount_original, krw_amount, fx_source, source, payer_kind, payer_member_id, created_by, needs_review, visibility, category, schedule_id, flags, expense_items(name_ko, name_original, quantity, position)',
         )
         .eq('room_id', roomId)
         .is('deleted_at', null)
         .order('paid_local_date', { ascending: false })
-        .order('created_at', { ascending: false }),
+        .order('created_at', { ascending: false })
+        .order('position', { referencedTable: 'expense_items' }),
     );
     return rows.map((r) => ({
       id: r.id,
@@ -475,6 +479,9 @@ export const api = {
       category: toCategory(r.category),
       scheduleId: r.schedule_id,
       flags: r.flags,
+      itemNames: (r.expense_items ?? []).map(
+        (i) => `${i.name_ko?.trim() || i.name_original}${i.quantity > 1 ? ` ×${i.quantity}` : ''}`,
+      ),
     }));
   },
 
@@ -902,5 +909,15 @@ export const api = {
     const uid = data.session?.user.id;
     if (!uid) throw toUserError({ status: 401 });
     unwrap(await supabase.from('profiles').update({ ai_notice_ack_at: new Date().toISOString() }).eq('id', uid));
+  },
+
+  // 내 정보 > 알림 설정: 카테고리별 켜고 끄기(노션 44번). 전체 스위치(push_enabled)와 별개 컬럼이다.
+  async updatePushCategory(column: 'push_settle' | 'push_expense' | 'push_room' | 'push_budget', on: boolean): Promise<void> {
+    const { data } = await supabase.auth.getSession();
+    const uid = data.session?.user.id;
+    if (!uid) throw toUserError({ status: 401 });
+    const patch: Partial<Record<typeof column, boolean>> = {};
+    patch[column] = on;
+    unwrap(await supabase.from('profiles').update(patch).eq('id', uid));
   },
 };

@@ -16,9 +16,11 @@ import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ReceiptThumb } from '@/components/ReceiptThumb';
 import { ItemRow } from '@/components/review/ItemRow';
+import { RecommendBadge } from '@/components/review/RecommendBadge';
 import { Perforation, WavyBottom } from '@/components/review/TicketEdge';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useFeed } from '@/hooks/useFeed';
 import { useScheduleItems, useTripBooking } from '@/hooks/useBooking';
 import { useDraft, useSaveExpense } from '@/hooks/useDraft';
 import { useUpdateExpense } from '@/hooks/useExpense';
@@ -41,6 +43,7 @@ import {
   mergeSplit,
   parseAmountInput,
   perPersonOriginal,
+  pickScheduleByName,
   previewKrw,
   previewVisibility,
   removeItem,
@@ -54,10 +57,12 @@ import {
   updateItem,
   validateDraft,
   type ExpenseDraft,
+  type ParseResult,
 } from '@/lib/expenseForm';
 import { floorDiv, formatForeign, formatKrw, fxBasisLabel } from '@/lib/money';
 import { poolShortage } from '@/lib/pool';
 import { dayIndexOfDate } from '@/lib/schedule';
+import { merchantMatchesSchedule } from '@/lib/scheduleLink';
 import { uuidV4 } from '@/lib/uuid';
 import { api } from '@/services/api';
 import { copyReceipt, signedUrl } from '@/services/storage';
@@ -140,6 +145,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   // ── 일정 연결(18번 ⑤). entry = 일정 상세의 [+ 지출]로 들어온 일정. 결제일을 바꾸면 선택값과 함께 초기화한다.
   const { data: scheduleItems = [] } = useScheduleItems(roomId);
   const { data: booking } = useTripBooking(roomId);
+  // 자동 연결(45번)의 '미연결 일정 우선'에 쓴다. 지출이 이미 붙은 일정.
+  const { data: feed } = useFeed(roomId);
   const [entry, setEntry] = useState<string | null>(scheduleId ?? null);
   // undefined = 기본값 규칙을 따른다, null = [일정 없음]을 직접 골랐다
   const [pickedSchedule, setPickedSchedule] = useState<string | null | undefined>(edit ? linkedScheduleId : undefined);
@@ -252,11 +259,35 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   const dayTag = tripDayTag(draft.paidLocalDate, startDate, endDate);
   const dayIdx = dayIndexOfDate(draft.paidLocalDate, startDate, endDate);
   const dayItems = dayTag === '여행 후' ? [] : scheduleItems.filter((x) => x.dayIndex === dayIdx);
+  // 지출-일정 자동 연결(45번). 새 지출만: 가게 이름이 일정 이름과 맞으면 자동 선택('✦ 자동 연결'),
+  // 영수증 AI가 같은 가게로 본 일정은 표시만('✦ 추천'). 결제일·새벽·미연결 우선 규칙은 pickScheduleByName.
+  const pickArgs = {
+    items: dayTag === '여행 후' ? [] : scheduleItems,
+    dayIndex: dayIdx,
+    paidTime: draft.paidLocalTime,
+    linkedIds: new Set((feed ?? []).flatMap((e) => (e.scheduleId ? [e.scheduleId] : []))),
+  };
+  const autoId =
+    edit || !draft.merchant.trim()
+      ? null
+      : pickScheduleByName({ ...pickArgs, matches: (t) => merchantMatchesSchedule(draft.merchant, t) });
+  const aiHint = edit ? null : ((draft.aiResult as ParseResult | null)?.schedule_hint ?? null);
+  const aiId = aiHint ? pickScheduleByName({ ...pickArgs, matches: (t) => t === aiHint }) : null;
   const scheduleSel =
     pickedSchedule !== undefined
       ? pickedSchedule
-      : defaultScheduleId({ dayItems, entryId: entry, isPackage: !!booking, paidTime: draft.paidLocalTime });
+      : (!entry && autoId) || defaultScheduleId({ dayItems, entryId: entry, isPackage: !!booking, paidTime: draft.paidLocalTime });
   const selItem = scheduleItems.find((x) => x.id === scheduleSel) ?? null;
+  // 일정 옆 배지: 자동 연결 > 추천(지금 고른 카테고리 키워드 또는 AI 판단).
+  const badgeOf = (x: { id: string; title: string }) =>
+    x.id === autoId ? (
+      <RecommendBadge label="자동 연결" />
+    ) : x.id === aiId || scheduleMatchesCategory(draft.category, x.title) ? (
+      <RecommendBadge />
+    ) : null;
+  // 시트 칩: 결제일 일정 + (다른 날이면) 일정 상세에서 들어온 일정·자동 연결된 전날 일정.
+  const sheetItems = [...dayItems];
+  for (const x of [target, selItem]) if (x && !sheetItems.includes(x)) sheetItems.push(x);
   // 편집 모드는 불러온 그대로면 저장할 게 없다. 처음 불러온 draft·일정과 다를 때만 [수정하기]를 켠다.
   const unchanged = !!editing && JSON.stringify(editing.draft) === editing.initial && scheduleSel === linkedScheduleId;
 
@@ -573,7 +604,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
               <Text numberOfLines={1} className="flex-shrink font-semibold text-15 text-ink">
                 {selItem?.title ?? '일정 없음'}
               </Text>
-              {!!selItem && scheduleMatchesCategory(draft.category, selItem.title) && <Recommend />}
+              {!!selItem && badgeOf(selItem)}
               <Icon as={NavArrowRight} size={16} color={colors.ink[300]} />
             </View>
           </Pressable>
@@ -656,7 +687,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
 
       <BottomSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} title="어떤 일정에 넣을까요?" subtitle={dateLabel ? `결제일 ${dateLabel}` : undefined}>
         <View className="flex-row flex-wrap gap-2">
-          {[...dayItems, ...(target && !dayItems.includes(target) ? [target] : [])].map((x) => {
+          {sheetItems.map((x) => {
             const on = scheduleSel === x.id;
             return (
               <Pressable
@@ -671,7 +702,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
               >
                 {on && <Icon as={Check} size={14} color={colors.primary.text} />}
                 <Text className={`font-semibold text-sm ${on ? 'text-primary-text' : 'text-ink'}`}>{x.title}</Text>
-                {scheduleMatchesCategory(draft.category, x.title) && <Recommend />}
+                {badgeOf(x)}
               </Pressable>
             );
           })}
@@ -728,15 +759,6 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
       </Modal>
       {children}
     </SafeAreaView>
-  );
-}
-
-// 카테고리↔일정 이름이 맞을 때의 노란 '✦ 추천' 라벨(자동 선택 아님).
-function Recommend() {
-  return (
-    <View className="rounded-badge bg-warning-bg px-1.5 py-0.5">
-      <Text className="font-semibold text-11 text-warning-text">✦ 추천</Text>
-    </View>
   );
 }
 

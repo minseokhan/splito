@@ -1,10 +1,11 @@
-import { Check, Minus, MoreHoriz, Plus, QrCode } from 'iconoir-react-native';
+import { Check, Minus, MoreHoriz, Plus } from 'iconoir-react-native';
 import { Pressable, Text, View } from 'react-native';
 
 import { CategoryCircle } from '@/components/CategoryCircle';
 import { formatKrw } from '@/components/Money';
 import { Icon } from '@/components/Icon';
 import { SpotStatusRow } from '@/components/SpotSettleSheet';
+import { ScheduleTip } from '@/components/trip/ScheduleTip';
 import type { CategoryCode } from '@/lib/category';
 import type { ScheduleDay, SchedulableExpense, ScheduleItem } from '@/lib/schedule';
 import { colors } from '@/theme/tokens';
@@ -19,22 +20,27 @@ export type ScheduleRow = SchedulableExpense & {
   sub: string | null; // 작은 원화 환산. 원화 결제면 없다(노션 11번)
 };
 
-/** 일정 카드 아래에 그릴 '이 자리 정산' 상태. 문구·완료 판정은 화면이 만든다(여기는 표시만). */
-export type SpotCardState = { text: string; done: boolean };
+/** 일정 카드 아래 노란 요약 줄 문구. 진행 중인 정산만 들어온다(완료되면 숨긴다, 노션 41번 ④). */
+export type SpotCardState = { text: string };
 
 type Props = {
   days: ScheduleDay<ScheduleRow>[];
-  /** 패키지 방: 시간 칸·포함 칩·예정 금액·이 자리 정산을 그린다. 자유여행은 이름만. */
+  /** 패키지 방: 시간 칸·포함 칩·예정 금액을 그린다. 이 자리 정산은 두 종류 모두(노션 41번). */
   pkg: boolean;
+  /** 행 탭 → 일정 상세 시트(노션 42번 ①). */
+  onOpenSchedule: (item: ScheduleItem) => void;
   /** '…' 메뉴. pageY는 누른 위치(메뉴를 그 아래에 띄운다). */
   onMore: (item: ScheduleItem, pageY: number) => void;
   onAddSchedule: (dayIndex: number) => void;
   onSkip: (scheduleId: string) => void;
   onUnhide: (dayIndex: number) => void;
   onOpenExpense: (expenseId: string) => void;
-  /** 보낸 정산만 들어온다. 없으면 [이 자리 정산] 칩을 보여준다. */
+  /** 진행 중인 정산만 들어온다. */
   spots: Map<string, SpotCardState>;
   onSpot: (scheduleId: string) => void;
+  /** 첫 사용 툴팁을 끼울 일정(없으면 null). */
+  tipScheduleId: string | null;
+  onCloseTip: () => void;
   /** 날짜 탭 바로가기용: 날짜 블록의 y(이 컴포넌트 기준)와 높이. */
 };
 
@@ -107,6 +113,7 @@ function ExpenseLine({ row, onPress }: { row: ScheduleRow; onPress: () => void }
 export function ScheduleSection({
   days,
   pkg,
+  onOpenSchedule,
   onMore,
   onAddSchedule,
   onSkip,
@@ -114,6 +121,8 @@ export function ScheduleSection({
   onOpenExpense,
   spots,
   onSpot,
+  tipScheduleId,
+  onCloseTip,
 }: Props) {
   return (
     <View className="gap-3 px-5">
@@ -136,10 +145,16 @@ export function ScheduleSection({
               <View className="rounded-box border border-card-line bg-white py-2">
                 {d.cards.map((c) => {
                   const spot = spots.get(c.item.id);
-                  const showSpotChip = pkg && c.expenses.length > 0 && !spot;
-                  const chips = pkg && (c.item.includes.length > 0 || c.item.excludes.length > 0 || showSpotChip);
+                  const chips = pkg && (c.item.includes.length > 0 || c.item.excludes.length > 0);
+                  // 행 전체 탭 → 일정 상세. 누르는 동안 바탕 app(노션 42번 ①). 안쪽 버튼을 누르면 행은 반응하지 않는다.
                   return (
-                    <View key={c.item.id} className="flex-row gap-3 px-4">
+                    <Pressable
+                      key={c.item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${c.item.title} 일정 상세`}
+                      onPress={() => onOpenSchedule(c.item)}
+                      className="flex-row gap-3 px-4 active:bg-app"
+                    >
                       {/* 점: 위 15(이름 줄 24의 세로 가운데). 지출 있으면 스카이 500으로 채움, 없으면 빈 원 */}
                       <View className="w-2.5 pt-[15px]">
                         <View
@@ -160,17 +175,18 @@ export function ScheduleSection({
                             {c.item.optional && <Tag label="선택관광" />}
                             {c.item.edited && pkg && <Tag label="직접 수정" />}
                           </View>
-                          {/* 28×28, 누르면 바탕 muted + 아이콘 ink-500 */}
+                          {/* 편집 전용 44×44(노션 42번 ②). 줄 높이는 음수 여백으로 그대로 두고, 누르면 아이콘 뒤 회색 원 */}
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`${c.item.title} 메뉴`}
-                            hitSlop={6}
+                            accessibilityLabel="일정 편집"
                             onPress={(e) => onMore(c.item, e.nativeEvent.pageY)}
-                            className="-my-0.5 -mr-2 h-7 w-7 items-center justify-center rounded-badge active:bg-muted"
+                            className="-my-2.5 -mr-3.5 h-11 w-11 items-center justify-center rounded-full active:bg-line"
                           >
-                            {({ pressed }) => <Icon as={MoreHoriz} size={18} color={pressed ? colors.ink[500] : colors.ink[300]} />}
+                            {({ pressed }) => <Icon as={MoreHoriz} size={18} color={pressed ? colors.ink.DEFAULT : colors.ink[300]} />}
                           </Pressable>
                         </View>
+
+                        {tipScheduleId === c.item.id && <ScheduleTip onClose={onCloseTip} />}
 
                         {chips && (
                           <View className="flex-row items-start gap-2">
@@ -182,17 +198,6 @@ export function ScheduleSection({
                                 <IncludeChip key={l} label={l} on={false} />
                               ))}
                             </View>
-                            {showSpotChip && (
-                              <Pressable
-                                accessibilityRole="button"
-                                accessibilityLabel={`${c.item.title} 이 자리 정산`}
-                                onPress={() => onSpot(c.item.id)}
-                                className="h-6 flex-row items-center gap-[3px] rounded-full border border-line bg-white px-[9px] active:border-sky-200"
-                              >
-                                <Icon as={QrCode} size={13} color={colors.ink.DEFAULT} />
-                                <Text className="font-semibold text-xs text-ink">이 자리 정산</Text>
-                              </Pressable>
-                            )}
                           </View>
                         )}
 
@@ -215,10 +220,10 @@ export function ScheduleSection({
                           </View>
                         )}
 
-                        {/* 보낸 정산이 있으면 칩 대신 상태 줄. 누르면 시트가 다시 열린다(명세 §1) */}
-                        {pkg && spot && <SpotStatusRow text={spot.text} done={spot.done} onPress={() => onSpot(c.item.id)} />}
+                        {/* 진행 중인 정산은 노란 요약 줄. 누르면 정산 시트가 열린다 */}
+                        {spot && <SpotStatusRow text={spot.text} onPress={() => onSpot(c.item.id)} />}
                       </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -252,17 +257,27 @@ export function ScheduleSection({
               </View>
             )}
 
-            {/* '여행 전'에는 일정을 더할 수 없다(명세 §6) */}
-            {d.dayIndex > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => onAddSchedule(d.dayIndex)}
-                className="h-10 flex-row items-center justify-center gap-1 rounded-button border border-line-off"
-              >
-                <Icon as={Plus} size={15} color={colors.ink[500]} />
-                <Text className="font-semibold text-13 text-ink-500">일정 추가</Text>
-              </Pressable>
-            )}
+            {/* 텍스트형 [+ 일정 추가](노션 42번 ④). 일정 없는 날은 파랑 14, 있는 날은 회색 13. '여행 전'에는 없다(명세 §6) */}
+            {d.dayIndex > 0 &&
+              (d.cards.length === 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onAddSchedule(d.dayIndex)}
+                  className="min-h-[40px] flex-row items-center justify-center gap-[3px] self-center rounded-badge px-3 active:bg-sky-50"
+                >
+                  <Icon as={Plus} size={15} color={colors.primary.text} />
+                  <Text className="font-semibold text-sm text-primary-text">일정 추가</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onAddSchedule(d.dayIndex)}
+                  className="-mt-0.5 min-h-[32px] flex-row items-center justify-center gap-[3px] self-center rounded-badge px-3 active:bg-muted"
+                >
+                  <Icon as={Plus} size={14} color={colors.ink[500]} />
+                  <Text className="font-semibold text-13 text-ink-500">일정 추가</Text>
+                </Pressable>
+              ))}
 
             {d.hiddenCount > 0 && (
               <Pressable accessibilityRole="button" onPress={() => onUnhide(d.dayIndex)} className="pl-12">

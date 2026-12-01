@@ -1,5 +1,6 @@
 // 패키지 일정 표시 로직. 정산·순잔액과 무관한 표시용 메타데이터다(ADR-006: 계산의 정답은 서버).
 import { weekday } from './feed';
+import { merchantMatchesSchedule } from './scheduleLink';
 
 export const PRE_TRIP = 'pre-trip';
 
@@ -141,4 +142,11 @@ export function buildScheduleDays<E extends SchedulableExpense>({
     });
   }
   return out;
+}
+
+// 같은 가게로 연결된 지출은 일정 이름과 겹치므로 가게 이름 대신 품목 요약을 쓴다(노션 45번).
+export function scheduleExpenseTitle(merchant: string | null, scheduleTitle: string, itemNames: string[]): string {
+  if (!merchant) return '지출';
+  if (itemNames.length === 0 || !merchantMatchesSchedule(merchant, scheduleTitle)) return merchant;
+  return itemNames.length > 1 ? `${itemNames[0]} 외 ${itemNames.length - 1}개` : itemNames[0];
 }

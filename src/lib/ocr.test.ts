@@ -1,4 +1,4 @@
-import { ocrTextFrom, scriptFor } from './ocr';
+import { ocrTextFrom, schedulesForParse, scriptFor } from './ocr';
 
 describe('scriptFor', () => {
   it('방 기본 통화로 ML Kit 스크립트를 고른다', () => {
@@ -41,5 +41,25 @@ describe('ocrTextFrom', () => {
   it('4,000자를 넘으면 null — 서버 텍스트 상한이 4,000자다', () => {
     expect(ocrTextFrom(['1' + 'あ'.repeat(3999)])).not.toBeNull();
     expect(ocrTextFrom(['1' + 'あ'.repeat(4000)])).toBeNull();
+  });
+});
+
+// 지출-일정 자동 연결(노션 45번): 결제일을 모르고 부르므로 여행 일정을 날짜와 함께 보낸다.
+describe('schedulesForParse', () => {
+  const s = (dayIndex: number, title: string) => ({ dayIndex, title });
+  it('일차를 날짜로 바꿔 보낸다', () => {
+    expect(schedulesForParse([s(1, '간사이공항 도착'), s(2, '이치란 라멘')], '2026-10-20')).toEqual([
+      { date: '2026-10-20', title: '간사이공항 도착' },
+      { date: '2026-10-21', title: '이치란 라멘' },
+    ]);
+  });
+  it('여행 기간이 없거나 날짜가 없는 일정(여행 전)은 뺀다', () => {
+    expect(schedulesForParse([s(1, '이치란 라멘')], null)).toEqual([]);
+    expect(schedulesForParse([s(0, '환전'), s(1, '이치란 라멘')], '2026-10-20')).toEqual([{ date: '2026-10-20', title: '이치란 라멘' }]);
+  });
+  it('서버 제한(60개·80자·빈 이름)에 맞춰 자른다', () => {
+    const many = Array.from({ length: 70 }, (_, i) => s(1, `일정${i}`));
+    expect(schedulesForParse(many, '2026-10-20')).toHaveLength(60);
+    expect(schedulesForParse([s(1, 'x'.repeat(90)), s(1, '  ')], '2026-10-20')).toEqual([{ date: '2026-10-20', title: 'x'.repeat(80) }]);
   });
 });

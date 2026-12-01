@@ -15,11 +15,13 @@ import { PassSheet } from '@/components/PassSheets';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useScheduleItems } from '@/hooks/useBooking';
 import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
 import { draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
 import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
 import { formatForeign } from '@/lib/money';
+import { schedulesForParse } from '@/lib/ocr';
 import { autoSelectPayer } from '@/lib/pool';
 import { uuidV4 } from '@/lib/uuid';
 import { api } from '@/services/api';
@@ -57,6 +59,8 @@ export default function NewExpense() {
   const { session, profile, refreshProfile } = useAuth();
   const { data: room } = useRoom(roomId);
   const { data: members } = useRoomMembers(roomId);
+  // 영수증 인식에 일정 이름을 같이 보내 AI가 같은 가게 일정을 고른다(노션 45번 '✦ 추천', 추가 호출 없음).
+  const { data: scheduleItems = [] } = useScheduleItems(roomId);
   const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
 
   const [expenseId] = useState(uuidV4);
@@ -127,7 +131,13 @@ export default function NewExpense() {
     let result: ParseResult;
     try {
       result = await api.parseExpense(
-        { roomId, baseCurrency: room.base_currency, roomStartDate: room.start_date ?? undefined, ...req },
+        {
+          roomId,
+          baseCurrency: room.base_currency,
+          roomStartDate: room.start_date ?? undefined,
+          schedules: schedulesForParse(scheduleItems, room.start_date ?? null),
+          ...req,
+        },
         controller.signal,
       );
     } catch (err) {

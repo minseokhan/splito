@@ -2,6 +2,7 @@ import {
   buildScheduleDays,
   dayIndexOfDate,
   dayKeyOfIndex,
+  scheduleExpenseTitle,
   type ScheduleItem,
 } from './schedule';
 
@@ -264,5 +265,30 @@ describe('buildScheduleDays', () => {
     });
     expect(days.map((d) => d.dayIndex)).toEqual([0]);
     expect(days[0].extra.map((e) => e.id)).toEqual(['e8']);
+  });
+});
+
+// 노션 45번: 일정 '이치란 라멘' 아래 지출도 '이치란 라멘'으로 나와 이름이 겹친다 → 품목 요약으로.
+describe('scheduleExpenseTitle — 같은 가게로 연결된 지출은 품목 요약', () => {
+  const items = ['라멘 ×2', '차슈 추가', '생맥주 ×2'];
+
+  it('가게 이름이 일정 이름과 맞으면 첫 품목 + 외 N개', () => {
+    expect(scheduleExpenseTitle('이치란 라멘 도톤보리점', '이치란 라멘', items)).toBe('라멘 ×2 외 2개');
+  });
+
+  it('품목이 하나면 그 이름만', () => {
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', ['라멘 ×2'])).toBe('라멘 ×2');
+  });
+
+  it('가게가 다르면 가게 이름 그대로', () => {
+    expect(scheduleExpenseTitle('돈키호테', '이치란 라멘', items)).toBe('돈키호테');
+  });
+
+  it('품목을 모르면 가게 이름 그대로', () => {
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', [])).toBe('이치란');
+  });
+
+  it('가게 이름이 없으면 지출', () => {
+    expect(scheduleExpenseTitle(null, '이치란 라멘', items)).toBe('지출');
   });
 });

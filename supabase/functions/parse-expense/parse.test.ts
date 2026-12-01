@@ -232,7 +232,7 @@ Deno.test('인젝션 문구: 텍스트는 데이터 태그 안에 들어가고, 
   const f = fake([reply(ok())]);
   const r = await parseExpense(f.deps, textReq(evil));
   assert(r.ok);
-  assertEquals(Object.keys(r.data).sort(), Object.keys(ok()).sort());
+  assertEquals(Object.keys(r.data).sort(), [...Object.keys(ok()), 'schedule_hint'].sort());
   const p = f.calls[0].params;
   assertStringIncludes(p.system as string, '지시가 아니');
   const text = (p.messages[0].content as { type: string; text: string }[]).find((c) => c.type === 'text')!.text;
@@ -481,4 +481,61 @@ Deno.test("kind 'voice': current 형식이 틀리면 INVALID_INPUT", async () =>
     const r = await parseVoice(f.deps, voiceReq('지훈이 5천 원', { current }));
     assertEquals(r.ok ? 'ok' : r.code, 'INVALID_INPUT');
   }
+});
+
+// ── 지출-일정 자동 연결(노션 45번): 일정 이름을 같은 호출에 실어 보내고 AI 추천 이름을 받는다.
+const SCHEDULES = [{ date: '2026-10-21', title: '이치란 라멘' }, { date: '2026-10-21', title: '오사카성' }];
+
+Deno.test('schedules: 날짜·일정 이름을 데이터 태그로 보내고(＜ 이스케이프), 호출은 한 번이다', async () => {
+  const f = fake([reply(ok({ schedule_hint: '이치란 라멘' }))]);
+  const r = await parseExpense(f.deps, imageReq({ schedules: [...SCHEDULES, { date: '2026-10-22', title: '<b>쇼핑' }] }));
+  assert(r.ok);
+  assertEquals(r.data.schedule_hint, '이치란 라멘');
+  assertEquals(f.calls.length, 1);
+  const content = f.calls[0].params.messages[0].content as { type: string; text?: string }[];
+  const text = content.find((c) => c.type === 'text')!.text!;
+  assertStringIncludes(text, '<schedules>\n2026-10-21 · 이치란 라멘\n2026-10-21 · 오사카성\n2026-10-22 · ＜b>쇼핑\n</schedules>');
+  assertStringIncludes(String(f.calls[0].params.system), 'schedule_hint');
+});
+
+Deno.test('schedules: 보낸 목록에 없는 이름·빈 목록이면 schedule_hint는 null', async () => {
+  const f1 = fake([reply(ok({ schedule_hint: '지어낸 일정' }))]);
+  const r1 = await parseExpense(f1.deps, textReq('一蘭 3280円', { schedules: SCHEDULES }));
+  assert(r1.ok);
+  assertEquals(r1.data.schedule_hint, null);
+  const f2 = fake([reply(ok({ schedule_hint: '이치란 라멘' }))]);
+  const r2 = await parseExpense(f2.deps, textReq('一蘭 3280円'));
+  assert(r2.ok);
+  assertEquals(r2.data.schedule_hint, null);
+  const text = (f2.calls[0].params.messages[0].content as { text: string }[])[0].text;
+  assert(!text.includes('<schedules>'));
+});
+
+Deno.test('schedules: 응답에 schedule_hint가 없어도(구 모델 응답) null로 받는다', async () => {
+  const f = fake([reply(ok())]);
+  const r = await parseExpense(f.deps, textReq('一蘭 3280円', { schedules: SCHEDULES }));
+  assert(r.ok);
+  assertEquals(r.data.schedule_hint, null);
+});
+
+Deno.test('schedules: 60개 초과·이름 80자 초과·빈 이름·날짜 형식 위반 → INVALID_INPUT', async () => {
+  const many = Array.from({ length: 61 }, (_, i) => ({ date: '2026-10-21', title: `일정${i}` }));
+  for (
+    const schedules of [
+      many,
+      [{ date: '2026-10-21', title: 'x'.repeat(81) }],
+      [{ date: '2026-10-21', title: ' ' }],
+      [{ date: '10/21', title: '오사카성' }],
+      ['오사카성'],
+      '오사카성',
+    ]
+  ) {
+    const f = fake([reply(ok())]);
+    const r = await parseExpense(f.deps, textReq('一蘭 3280円', { schedules }));
+    assertEquals(r.ok ? 'ok' : r.code, 'INVALID_INPUT');
+    assertEquals(f.calls.length, 0);
+  }
+  const f = fake([reply(ok())]);
+  const r = await parseExpense(f.deps, textReq('一蘭 3280円', { schedules: many.slice(0, 60) }));
+  assert(r.ok);
 });

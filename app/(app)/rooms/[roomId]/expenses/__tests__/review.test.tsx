@@ -27,6 +27,10 @@ jest.mock('@/services/api', () => ({
     expense: jest.fn(),
     comments: jest.fn(),
     setExpenseMeta: jest.fn(),
+    room: jest.fn(),
+    scheduleItems: jest.fn(),
+    tripBooking: jest.fn(),
+    feed: jest.fn(),
   },
 }));
 
@@ -350,5 +354,47 @@ describe('편집 모드', () => {
     expect(api.saveExpense).toHaveBeenLastCalledWith(expect.objectContaining({ merchant: '최신 가맹점 2' }), 4);
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(mockToast).toHaveBeenCalledWith('지출을 수정했어요');
+  });
+});
+
+// 노션 40번(카테고리 ✦ 추천)·45번(지출-일정 자동 연결)
+describe('연결할 일정 배지', () => {
+  const sch = (id: string, dayIndex: number, title: string) => ({
+    id, dayIndex, startTime: null, position: 0, title, includes: [], excludes: [], optional: false, estAmount: null, edited: false,
+  });
+  const withTrip = (items: ReturnType<typeof sch>[], feed: { scheduleId: string | null }[] = []) => {
+    jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: '2026-10-20', end_date: '2026-10-23', base_currency: 'JPY' } as never);
+    jest.mocked(api.scheduleItems).mockResolvedValue(items as never);
+    jest.mocked(api.tripBooking).mockResolvedValue(null as never);
+    jest.mocked(api.feed).mockResolvedValue(feed as never);
+  };
+  const row = () => screen.findByRole('button', { name: '일정 고르기' });
+
+  it('가게 이름이 결제일 일정 이름과 맞으면 자동 선택하고 ✦ 자동 연결을 단다', async () => {
+    withTrip([sch('s1', 2, '이치란 라멘 도톤보리점'), sch('s2', 2, '오사카성'), sch('s0', 1, '이치란 라멘')]);
+    await renderWith(draft({ merchant: '이치란' }));
+    await waitFor(async () => expect(await row()).toHaveTextContent(/이치란 라멘 도톤보리점.*자동 연결/));
+  });
+
+  it('같은 날 같은 가게가 2개면 아직 지출이 안 붙은 일정을 고른다', async () => {
+    withTrip([sch('s1', 2, '이치란 라멘'), sch('s3', 2, '이치란 라멘 2차')], [{ scheduleId: 's1' }]);
+    await renderWith(draft({ merchant: '이치란' }));
+    await waitFor(async () => expect(await row()).toHaveTextContent(/이치란 라멘 2차.*자동 연결/));
+  });
+
+  it('AI가 고른 일정은 자동 선택 없이 시트 칩에 ✦ 추천, 카테고리를 바꾸면 추천이 바로 다시 계산된다', async () => {
+    withTrip([sch('s1', 2, '一蘭 本店'), sch('s2', 2, '오사카성'), sch('s4', 2, '호텔 석식 뷔페')]);
+    await renderWith(draft({ merchant: '이치란', aiResult: { schedule_hint: '一蘭 本店' } }));
+    await fireEvent.press(await row());
+    const chip = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
+    await waitFor(() => expect(chip('一蘭 本店')).toBeOnTheScreen());
+    expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/일정 없음/);
+    expect(chip('一蘭 本店')).toHaveTextContent(/추천/);
+    expect(chip('오사카성')).not.toHaveTextContent(/추천/);
+    expect(chip('호텔 석식 뷔페')).not.toHaveTextContent(/추천/);
+    await fireEvent.press(screen.getByRole('button', { name: '카테고리 · 기타' }));
+    await fireEvent.press(screen.getByRole('radio', { name: '숙소' }));
+    await fireEvent.press(await row());
+    expect(chip('호텔 석식 뷔페')).toHaveTextContent(/추천/);
   });
 });
