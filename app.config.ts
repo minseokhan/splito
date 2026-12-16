@@ -83,6 +83,10 @@ const config: ExpoConfig = {
   extra: {
     eas: { projectId: "8ea12de8-06e1-4858-84b4-5d5729527706" },
   },
+  // EAS Update: JS만 바뀐 수정은 빌드 없이 `eas update --channel <프로필>`로 내려보낸다.
+  // fingerprint: 네이티브가 바뀌면 런타임 버전이 달라져 옛 빌드는 새 업데이트를 받지 않는다(크래시 방지).
+  runtimeVersion: { policy: "fingerprint" },
+  updates: { url: "https://u.expo.dev/8ea12de8-06e1-4858-84b4-5d5729527706" },
   experiments: {
     typedRoutes: true,
     reactCompiler: true,
