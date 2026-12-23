@@ -208,11 +208,11 @@ export default function Settings() {
         <View className="overflow-hidden rounded-card bg-white py-1">
           <Row icon={Bell} label="알림 받기" right={<Toggle on={pushOn} label="알림 받기" onChange={(on) => void togglePush(on)} />} />
           {PUSH_CATEGORIES.map(({ column, label, icon }) => {
-            // 작은 아이콘(18)의 가운데를 '알림 받기' 벨 아이콘(22, 왼쪽 20)의 가운데 31에 맞춘다 → 왼쪽 22.
+            // 작은 아이콘(18)은 '알림 받기' 벨 아이콘(22, 왼쪽 20)보다 살짝 안쪽(왼쪽 30)에 둔다.
             // 전체가 꺼졌거나 이 카테고리만 꺼졌으면 그 줄을 흐리게 둔다.
             const lit = pushOn && catOn(column);
             return (
-            <View key={column} className="flex-row items-center gap-2 py-3.5 pl-[22px] pr-5">
+            <View key={column} className="flex-row items-center gap-2 py-3.5 pl-[30px] pr-5">
               <Icon as={icon} size={18} color={lit ? colors.ink[500] : colors.ink[300]} />
               <Text className={`flex-1 text-15 ${lit ? 'text-ink-700' : 'text-ink-300'}`}>{label}</Text>
               <Toggle
