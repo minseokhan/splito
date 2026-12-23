@@ -69,3 +69,8 @@ export function calendarOpenMonth(value: string, tripStart: string | null, tripE
   if (tripStart && (!v || !years.includes(v.slice(0, 4)))) return tripStart.slice(0, 7);
   return v ? v.slice(0, 7) : null;
 }
+
+// 기기 현지 날짜 'YYYY-MM-DD'. 결제일 달력의 '오늘'은 여행지 날짜여야 한다(KST로 하면 해외에서 하루 밀린다).
+export function localDate(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}

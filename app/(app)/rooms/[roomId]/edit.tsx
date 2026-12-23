@@ -67,6 +67,11 @@ export default function EditRoom() {
   const active = members.filter((m) => !m.leftAt && !m.spotOnly);
   const colorIndex = new Map(members.map((m, i) => [m.id, i]));
   const netOf = (id: string) => balances?.rows.find((b) => b.memberId === id)?.net ?? 0;
+  // 낸 돈도 몫도 없으면(방금 추가한 게스트 등) 정산할 게 없던 것 — '정산 완료'라고 쓰지 않는다.
+  const idle = (id: string) => {
+    const b = balances?.rows.find((r) => r.memberId === id);
+    return !b || (b.paid === 0 && b.owed === 0);
+  };
 
   // '정산 완료' / '나 → 서연 244,920원 남음'. 나와 직접 오갈 송금이 없으면 '정산 남음'만 쓴다.
   const settleLabel = (m: RoomMember) => {
@@ -167,7 +172,7 @@ export default function EditRoom() {
                         )}
                         {m.kind === 'guest' && <GuestChip />}
                       </View>
-                      {!mine && (
+                      {!mine && (pending || !idle(m.id)) && (
                         <Text className={`text-xs ${pending ? 'text-warning-text' : 'text-ink-400'}`} numberOfLines={1}>
                           {pending ?? '정산 완료'}
                         </Text>

@@ -2,8 +2,7 @@ import { NavArrowLeft, NavArrowRight } from 'iconoir-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { calendarOpenMonth, dateLabel, monthGrid, monthTitle, shiftMonth, WEEKDAYS } from '@/lib/calendar';
-import { kstToday } from '@/lib/expenseForm';
+import { calendarOpenMonth, dateLabel, localDate, monthGrid, monthTitle, shiftMonth, WEEKDAYS } from '@/lib/calendar';
 
 import { BottomSheet } from './BottomSheet';
 import { Icon } from './Icon';
@@ -89,7 +88,7 @@ function ConfirmCalendar({ resultLabel, onPick, ...rest }: CalProps & { resultLa
 
 // 월 그리드 하나 + 이전/다음 달. 범위 밖 날짜는 누를 수 없다.
 function Calendar({ value, onPick, min, max, band }: CalProps) {
-  const today = kstToday(new Date());
+  const today = localDate(new Date()); // 여행지(기기) 날짜 — KST면 해외에서 '오늘' 점이 하루 밀린다
   const blocked = (d: string) => (!!max && d > max) || (!!min && d < min);
   // 결제일 연도가 여행과 다르면 여행 시작 달로 연다(앱 검토 2번).
   const [month, setMonth] = useState(() => calendarOpenMonth(value, band?.start ?? null, band?.end ?? null) ?? today.slice(0, 7));
