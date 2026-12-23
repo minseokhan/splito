@@ -205,6 +205,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fx_no_rate_days": {
+                  Row: {
+                    "base_date": string,"created_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "base_date": string,"created_at"?: string
+                  }
+                  Update: {
+                    "base_date"?: string,"created_at"?: string
+                  }
+                  Relationships: [
+
+                  ]
                 },"fx_rates": {
                   Row: {
                     "base_date": string,"created_at": string,"currency": string,"fetched_at": string,"rate": number
