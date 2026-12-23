@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Check, Copy, InfoCircle, NavArrowDown, NavArrowRight, Plus, Xmark } from 'iconoir-react-native';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Image, Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AvatarPerson } from '@/components/AvatarStack';
 import { Badge } from '@/components/Badge';
@@ -278,7 +278,6 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
       ? pickedSchedule
       : (!entry && autoId) || defaultScheduleId({ dayItems, entryId: entry, isPackage: !!booking, paidTime: draft.paidLocalTime });
   const selItem = scheduleItems.find((x) => x.id === scheduleSel) ?? null;
-<<<<<<< HEAD
   // 일정 옆 배지: 자동 연결 > 추천(지금 고른 카테고리 키워드 또는 AI 판단).
   const badgeOf = (x: { id: string; title: string }) =>
     x.id === autoId ? (
@@ -289,8 +288,6 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   // 시트 칩: 결제일 일정 + (다른 날이면) 일정 상세에서 들어온 일정·자동 연결된 전날 일정.
   const sheetItems = [...dayItems];
   for (const x of [target, selItem]) if (x && !sheetItems.includes(x)) sheetItems.push(x);
-=======
->>>>>>> origin/dev
   // 편집 모드는 불러온 그대로면 저장할 게 없다. 처음 불러온 draft·일정과 다를 때만 [수정하기]를 켠다.
   const unchanged = !!editing && JSON.stringify(editing.draft) === editing.initial && scheduleSel === linkedScheduleId;
 
@@ -451,7 +448,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
                 <Input
                   value={draft.merchant}
                   onChangeText={(merchant) => update((d) => ({ ...d, merchant }))}
-                  placeholder="어디서 사용했나요? (선택)"
+                  placeholder="지출 제목"
                   accessibilityLabel="가맹점"
                   className="flex-shrink p-0 font-semibold text-input-16 text-ink"
                 />
@@ -723,8 +720,6 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
           </Pressable>
         </View>
       </BottomSheet>
-<<<<<<< HEAD
-=======
 
       <BottomSheet visible={categoryOpen} onClose={() => setCategoryOpen(false)} title="카테고리">
         <View className="flex-row flex-wrap justify-between gap-y-2.5">
@@ -751,61 +746,64 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
         </View>
       </BottomSheet>
 
-      {/* 영수증 크게 보기. 핀치 줌은 ScrollView 줌(iOS)으로 한다. 지출 상세의 원본 사진 보기와 같은 모양. */}
-      <Modal visible={zoom && !!thumb} onRequestClose={() => setZoom(false)} animationType="fade">
-        <SafeAreaView className="flex-1 bg-black">
-          <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={() => setZoom(false)} className="self-end p-3">
-            <Icon as={Xmark} size={26} color="#FFFFFF" />
-          </Pressable>
-          <ScrollView maximumZoomScale={4} minimumZoomScale={1} centerContent contentContainerClassName="flex-1">
-            {!!thumb && <Image source={{ uri: thumb }} resizeMode="contain" className="h-full w-full" />}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      <ReceiptViewer uri={zoom ? thumb : undefined} onClose={() => setZoom(false)} />
       {children}
     </SafeAreaView>
   );
 }
->>>>>>> origin/dev
 
-      <BottomSheet visible={categoryOpen} onClose={() => setCategoryOpen(false)} title="카테고리">
-        <View className="flex-row flex-wrap justify-between gap-y-2.5">
-          {CATEGORY_GRID.map((code) => {
-            const on = draft.category === code;
-            return (
-              <Pressable
-                key={code}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={categoryLabel(code)}
-                onPress={() => {
-                  update((d) => ({ ...d, category: code }));
-                  setCategoryOpen(false);
-                }}
-                style={{ width: '31.5%' }}
-                className={`h-[88px] items-center justify-center gap-2 rounded-button border ${on ? 'border-primary bg-sky-50' : 'border-line bg-white active:bg-app'}`}
-              >
-                <CategoryCircle code={code} size={36} />
-                <Text className={`font-semibold text-13 ${on ? 'text-primary-text' : 'text-ink'}`}>{categoryLabel(code)}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </BottomSheet>
-
-      {/* 영수증 크게 보기. 핀치 줌은 ScrollView 줌(iOS)으로 한다. 지출 상세의 원본 사진 보기와 같은 모양. */}
-      <Modal visible={zoom && !!thumb} onRequestClose={() => setZoom(false)} animationType="fade">
-        <SafeAreaView className="flex-1 bg-black">
-          <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={() => setZoom(false)} className="self-end p-3">
-            <Icon as={Xmark} size={26} color="#FFFFFF" />
-          </Pressable>
-          <ScrollView maximumZoomScale={4} minimumZoomScale={1} centerContent contentContainerClassName="flex-1">
-            {!!thumb && <Image source={{ uri: thumb }} resizeMode="contain" className="h-full w-full" />}
+// 영수증 크게 보기. 핀치 줌은 ScrollView 줌(iOS)으로 한다. 닫기: X·안드로이드 뒤로가기·아래로 쓸기.
+// Modal 안 SafeAreaView(safe-area-context 5.7)는 위쪽 인셋을 제때 못 받아 X가 상태바 밑에 깔릴 수 있다 → 앱 루트 인셋을 직접 준다.
+function ReceiptViewer({ uri, onClose }: { uri?: string; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [ty] = useState(() => new Animated.Value(0));
+  const [zoomed, setZoomed] = useState(false);
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        // 한 손가락으로 아래로 끌 때만 가져온다(확대 중 이동·핀치는 ScrollView 몫).
+        onMoveShouldSetPanResponderCapture: (_, g) => !zoomed && g.numberActiveTouches === 1 && g.dy > 10 && g.dy > Math.abs(g.dx) * 2,
+        onPanResponderMove: (_, g) => ty.setValue(Math.max(0, g.dy)),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy > 120 || g.vy > 1) onClose();
+          else Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start();
+        },
+        onPanResponderTerminate: () => Animated.spring(ty, { toValue: 0, useNativeDriver: true }).start(),
+      }),
+    [zoomed, onClose, ty],
+  );
+  return (
+    <Modal
+      visible={!!uri}
+      onRequestClose={onClose}
+      onShow={() => {
+        ty.setValue(0);
+        setZoomed(false);
+      }}
+      animationType="fade"
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
+      <View style={{ paddingTop: insets.top, paddingBottom: insets.bottom }} className="flex-1 bg-black">
+        <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} hitSlop={12} className="self-end p-3">
+          <Icon as={Xmark} size={26} color="#FFFFFF" />
+        </Pressable>
+        <Animated.View {...pan.panHandlers} style={{ flex: 1, transform: [{ translateY: ty }] }}>
+          <ScrollView
+            maximumZoomScale={4}
+            minimumZoomScale={1}
+            centerContent
+            scrollEventThrottle={16}
+            onScroll={(e) => {
+              setZoomed((e.nativeEvent.zoomScale ?? 1) > 1);
+            }}
+            contentContainerClassName="flex-1"
+          >
+            {!!uri && <Image source={{ uri }} resizeMode="contain" className="h-full w-full" />}
           </ScrollView>
-        </SafeAreaView>
-      </Modal>
-      {children}
-    </SafeAreaView>
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }
 

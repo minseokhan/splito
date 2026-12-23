@@ -27,13 +27,10 @@ jest.mock('@/services/api', () => ({
     expense: jest.fn(),
     comments: jest.fn(),
     setExpenseMeta: jest.fn(),
-<<<<<<< HEAD
     room: jest.fn(),
     scheduleItems: jest.fn(),
     tripBooking: jest.fn(),
     feed: jest.fn(),
-=======
->>>>>>> origin/dev
   },
 }));
 
@@ -217,6 +214,26 @@ describe('영수증·품목 금액', () => {
     expect(screen.getByRole('button', { name: '닫기' })).toBeOnTheScreen();
   });
 
+  it('크게 보기는 X·안드로이드 뒤로가기로 닫힌다', async () => {
+    await renderWith(draft(), ['file:///receipt.jpg']);
+    const thumb = await screen.findByRole('imagebutton', { name: '영수증 크게 보기' });
+    await fireEvent.press(thumb);
+    await fireEvent.press(screen.getByRole('button', { name: '닫기' }));
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull();
+    await fireEvent.press(thumb);
+    // 안드로이드 뒤로가기 = Modal onRequestClose(닫기 버튼에서 위로 올라가 Modal이 받는다)
+    await fireEvent(screen.getByRole('button', { name: '닫기' }), 'requestClose');
+    expect(screen.queryByRole('button', { name: '닫기' })).toBeNull();
+  });
+
+  it('지출 제목 칸은 \'지출 제목\' 플레이스홀더이고, 비워도 저장된다(merchant null)', async () => {
+    jest.mocked(api.saveExpense).mockResolvedValueOnce({ id: 'e1', version: 1 });
+    await renderWith(draft({ merchant: '' }));
+    expect(await screen.findByPlaceholderText('지출 제목')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: /기록하기$/ }));
+    await waitFor(() => expect(api.saveExpense).toHaveBeenCalledWith(expect.objectContaining({ merchant: null }), null));
+  });
+
   it('품목을 펼쳐도 금액 앞 통화 기호가 남는다', async () => {
     await renderWith(draft());
     await fireEvent.press(await screen.findByRole('button', { name: '라멘 품목' }));
@@ -250,7 +267,7 @@ describe('영수증·품목 금액', () => {
   it('새 품목은 품목명 칸이 빈 채로 시작한다', async () => {
     await renderWith(draft());
     await fireEvent.press(await screen.findByRole('button', { name: /품목 추가/ }));
-    await fireEvent.press(screen.getByRole('button', { name: '품목명을 입력해 주세요 품목' }));
+    await fireEvent.press(screen.getByRole('button', { name: '품목명 입력 품목' }));
     expect(screen.getByLabelText('품목 이름')).toHaveProp('value', '');
     expect(screen.getByLabelText('품목 금액')).toHaveProp('value', '');
   });
@@ -357,7 +374,31 @@ describe('편집 모드', () => {
     expect(api.saveExpense).toHaveBeenLastCalledWith(expect.objectContaining({ merchant: '최신 가맹점 2' }), 4);
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(mockToast).toHaveBeenCalledWith('지출을 수정했어요');
-<<<<<<< HEAD
+  });
+
+  // 앱 검토: 상세에서 결제일을 여행 중 다른 날로 바꾸면 그 날짜로 저장되고, 옛 날의 일정 연결은 새 날 기준으로 바뀐다.
+  it('결제일을 바꿔 저장하면 고른 날짜 그대로 저장하고 일정 연결도 새 날 기준으로 바꾼다', async () => {
+    const sch = (id: string, dayIndex: number, title: string) => ({
+      id, dayIndex, startTime: null, position: 0, title, includes: [], excludes: [], optional: false, estAmount: null, edited: false,
+    });
+    jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: '2026-10-20', end_date: '2026-10-23', base_currency: 'JPY' } as never);
+    jest.mocked(api.scheduleItems).mockResolvedValue([sch('s2', 2, '오사카성'), sch('s3', 3, '교토 투어')] as never);
+    jest.mocked(api.tripBooking).mockResolvedValue(null as never);
+    jest.mocked(api.feed).mockResolvedValue([] as never);
+    jest.mocked(api.expensePayload).mockResolvedValue({ payload: toSavePayload(draft(), 'm1', ['m1', 'm2']), version: 3 });
+    jest.mocked(api.saveExpense).mockResolvedValueOnce({ id: 'e1', version: 4 });
+    await renderWith(draft(), [], <ExpenseEditor roomId="r1" edit="e1" version={3} linkedScheduleId="s2" />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: '결제일' }));
+    await fireEvent.press(screen.getByRole('button', { name: '2026년 10월 22일 (목)' }));
+    expect(screen.getByText('10.22 (목) · 3일차')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '선택' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/교토 투어/));
+    await fireEvent.press(screen.getByRole('button', { name: '수정하기' }));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(api.saveExpense).toHaveBeenCalledWith(expect.objectContaining({ paid_local_date: '2026-10-22' }), 3);
+    expect(api.setExpenseMeta).toHaveBeenCalledWith({ expenseId: 'e1', scheduleId: 's3' });
   });
 });
 
@@ -400,7 +441,5 @@ describe('연결할 일정 배지', () => {
     await fireEvent.press(screen.getByRole('radio', { name: '숙소' }));
     await fireEvent.press(await row());
     expect(chip('호텔 석식 뷔페')).toHaveTextContent(/추천/);
-=======
->>>>>>> origin/dev
   });
 });

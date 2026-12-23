@@ -39,10 +39,7 @@ import {
 import { api } from '@/services/api';
 import { colors } from '@/theme/tokens';
 import { Input } from '@/components/Input';
-<<<<<<< HEAD
 import { RecommendBadge } from '@/components/review/RecommendBadge';
-=======
->>>>>>> origin/dev
 
 const VOICE_LIMIT_MS = 60_000;
 // 카테고리 시트 3열 순서(시안, 확인하고 나누기와 같다): 식비·교통·숙소 / 쇼핑·관광·기타
@@ -490,11 +487,7 @@ export default function VoiceInput() {
                 <Text numberOfLines={1} className="flex-shrink font-semibold text-15 text-ink">
                   {schedItem?.title ?? '일정 없음'}
                 </Text>
-<<<<<<< HEAD
                 {!!schedItem && scheduleMatchesCategory(category, schedItem.title) && <RecommendBadge />}
-=======
-                {!!schedItem && scheduleMatchesCategory(category, schedItem.title) && <Recommend />}
->>>>>>> origin/dev
                 <Icon as={NavArrowRight} size={16} color={colors.ink[300]} />
               </View>
             </Pressable>
@@ -551,11 +544,7 @@ export default function VoiceInput() {
               >
                 {on && <Icon as={Check} size={14} color={colors.primary.text} />}
                 <Text className={`font-semibold text-sm ${on ? 'text-primary-text' : 'text-ink'}`}>{x.title}</Text>
-<<<<<<< HEAD
                 {scheduleMatchesCategory(category, x.title) && <RecommendBadge />}
-=======
-                {scheduleMatchesCategory(category, x.title) && <Recommend />}
->>>>>>> origin/dev
               </Pressable>
             );
           })}
@@ -599,13 +588,11 @@ export default function VoiceInput() {
           })}
         </View>
       </BottomSheet>
-<<<<<<< HEAD
-=======
     </View>
   );
 }
 
-// 가게 이름. 비어 있으면 '어디서 사용했나요? (선택)'. 다 쓰면(키보드 완료·포커스 해제) 반영한다.
+// 가게 이름. 비어 있으면 '지출 제목'(선택값). 다 쓰면(키보드 완료·포커스 해제) 반영한다.
 function StoreNameInput({ store, onDone }: { store: string; onDone: (to: string) => void }) {
   const [name, setName] = useState(store);
   return (
@@ -613,34 +600,7 @@ function StoreNameInput({ store, onDone }: { store: string; onDone: (to: string)
       value={name}
       onChangeText={setName}
       onEndEditing={() => onDone(name)}
-      placeholder="어디서 사용했나요? (선택)"
-      maxLength={80}
-      returnKeyType="done"
-      accessibilityLabel="가게 이름"
-      className="p-0 font-semibold text-input-16 text-ink"
-    />
-  );
-}
-
-// 카테고리↔일정 이름이 맞을 때의 노란 '✦ 추천' 라벨(자동 선택 아님). 확인하고 나누기와 같은 모양.
-function Recommend() {
-  return (
-    <View className="rounded-badge bg-warning-bg px-1.5 py-0.5">
-      <Text className="font-semibold text-11 text-warning-text">✦ 추천</Text>
->>>>>>> origin/dev
-    </View>
-  );
-}
-
-// 가게 이름. 비어 있으면 '어디서 사용했나요? (선택)'. 다 쓰면(키보드 완료·포커스 해제) 반영한다.
-function StoreNameInput({ store, onDone }: { store: string; onDone: (to: string) => void }) {
-  const [name, setName] = useState(store);
-  return (
-    <Input
-      value={name}
-      onChangeText={setName}
-      onEndEditing={() => onDone(name)}
-      placeholder="어디서 사용했나요? (선택)"
+      placeholder="지출 제목"
       maxLength={80}
       returnKeyType="done"
       accessibilityLabel="가게 이름"
