@@ -27,10 +27,13 @@ jest.mock('@/services/api', () => ({
     expense: jest.fn(),
     comments: jest.fn(),
     setExpenseMeta: jest.fn(),
+<<<<<<< HEAD
     room: jest.fn(),
     scheduleItems: jest.fn(),
     tripBooking: jest.fn(),
     feed: jest.fn(),
+=======
+>>>>>>> origin/dev
   },
 }));
 
@@ -354,6 +357,7 @@ describe('편집 모드', () => {
     expect(api.saveExpense).toHaveBeenLastCalledWith(expect.objectContaining({ merchant: '최신 가맹점 2' }), 4);
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(mockToast).toHaveBeenCalledWith('지출을 수정했어요');
+<<<<<<< HEAD
   });
 });
 
@@ -396,5 +400,7 @@ describe('연결할 일정 배지', () => {
     await fireEvent.press(screen.getByRole('radio', { name: '숙소' }));
     await fireEvent.press(await row());
     expect(chip('호텔 석식 뷔페')).toHaveTextContent(/추천/);
+=======
+>>>>>>> origin/dev
   });
 });

@@ -18,7 +18,10 @@ import { useMyRooms } from '@/hooks/useRooms';
 import { toUserError } from '@/lib/errors';
 import { nicknameSchema } from '@/lib/profile';
 import { unsettledLines } from '@/lib/withdraw';
+<<<<<<< HEAD
 import { api } from '@/services/api';
+=======
+>>>>>>> origin/dev
 import { deleteAccount, signOut, updateMarketing, updateNickname, updatePushEnabled } from '@/services/auth';
 import { colors } from '@/theme/tokens';
 

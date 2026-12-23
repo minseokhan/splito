@@ -278,6 +278,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
       ? pickedSchedule
       : (!entry && autoId) || defaultScheduleId({ dayItems, entryId: entry, isPackage: !!booking, paidTime: draft.paidLocalTime });
   const selItem = scheduleItems.find((x) => x.id === scheduleSel) ?? null;
+<<<<<<< HEAD
   // 일정 옆 배지: 자동 연결 > 추천(지금 고른 카테고리 키워드 또는 AI 판단).
   const badgeOf = (x: { id: string; title: string }) =>
     x.id === autoId ? (
@@ -288,6 +289,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   // 시트 칩: 결제일 일정 + (다른 날이면) 일정 상세에서 들어온 일정·자동 연결된 전날 일정.
   const sheetItems = [...dayItems];
   for (const x of [target, selItem]) if (x && !sheetItems.includes(x)) sheetItems.push(x);
+=======
+>>>>>>> origin/dev
   // 편집 모드는 불러온 그대로면 저장할 게 없다. 처음 불러온 draft·일정과 다를 때만 [수정하기]를 켠다.
   const unchanged = !!editing && JSON.stringify(editing.draft) === editing.initial && scheduleSel === linkedScheduleId;
 
@@ -720,6 +723,50 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
           </Pressable>
         </View>
       </BottomSheet>
+<<<<<<< HEAD
+=======
+
+      <BottomSheet visible={categoryOpen} onClose={() => setCategoryOpen(false)} title="카테고리">
+        <View className="flex-row flex-wrap justify-between gap-y-2.5">
+          {CATEGORY_GRID.map((code) => {
+            const on = draft.category === code;
+            return (
+              <Pressable
+                key={code}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={categoryLabel(code)}
+                onPress={() => {
+                  update((d) => ({ ...d, category: code }));
+                  setCategoryOpen(false);
+                }}
+                style={{ width: '31.5%' }}
+                className={`h-[88px] items-center justify-center gap-2 rounded-button border ${on ? 'border-primary bg-sky-50' : 'border-line bg-white active:bg-app'}`}
+              >
+                <CategoryCircle code={code} size={36} />
+                <Text className={`font-semibold text-13 ${on ? 'text-primary-text' : 'text-ink'}`}>{categoryLabel(code)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
+      {/* 영수증 크게 보기. 핀치 줌은 ScrollView 줌(iOS)으로 한다. 지출 상세의 원본 사진 보기와 같은 모양. */}
+      <Modal visible={zoom && !!thumb} onRequestClose={() => setZoom(false)} animationType="fade">
+        <SafeAreaView className="flex-1 bg-black">
+          <Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={() => setZoom(false)} className="self-end p-3">
+            <Icon as={Xmark} size={26} color="#FFFFFF" />
+          </Pressable>
+          <ScrollView maximumZoomScale={4} minimumZoomScale={1} centerContent contentContainerClassName="flex-1">
+            {!!thumb && <Image source={{ uri: thumb }} resizeMode="contain" className="h-full w-full" />}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+      {children}
+    </SafeAreaView>
+  );
+}
+>>>>>>> origin/dev
 
       <BottomSheet visible={categoryOpen} onClose={() => setCategoryOpen(false)} title="카테고리">
         <View className="flex-row flex-wrap justify-between gap-y-2.5">

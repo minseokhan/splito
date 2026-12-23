@@ -2,7 +2,10 @@ import {
   buildScheduleDays,
   dayIndexOfDate,
   dayKeyOfIndex,
+<<<<<<< HEAD
   scheduleExpenseTitle,
+=======
+>>>>>>> origin/dev
   type ScheduleItem,
 } from './schedule';
 

@@ -15,6 +15,8 @@ const config: ExpoConfig = {
     // 루트 icon.png(새 브랜드 마크)를 쓴다. Icon Composer 번들(assets/expo.icon)은 Expo 기본 심볼이라 지웠다.
     bundleIdentifier: APP_ID,
     associatedDomains: [`applinks:${LINK_DOMAIN}`],
+    // 표준 HTTPS(TLS)만 쓴다. 이 값이 없으면 TestFlight 업로드마다 수출 규정 질문에 답해야 한다.
+    infoPlist: { ITSAppUsesNonExemptEncryption: false },
   },
   android: {
     package: APP_ID,
@@ -81,6 +83,10 @@ const config: ExpoConfig = {
   extra: {
     eas: { projectId: "8ea12de8-06e1-4858-84b4-5d5729527706" },
   },
+  // EAS Update: JS만 바뀐 수정은 빌드 없이 `eas update --channel <프로필>`로 내려보낸다.
+  // fingerprint: 네이티브가 바뀌면 런타임 버전이 달라져 옛 빌드는 새 업데이트를 받지 않는다(크래시 방지).
+  runtimeVersion: { policy: "fingerprint" },
+  updates: { url: "https://u.expo.dev/8ea12de8-06e1-4858-84b4-5d5729527706" },
   experiments: {
     typedRoutes: true,
     reactCompiler: true,

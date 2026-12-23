@@ -15,7 +15,6 @@ import { PassSheet } from '@/components/PassSheets';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
-import { useScheduleItems } from '@/hooks/useBooking';
 import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
 import { draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';

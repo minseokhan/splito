@@ -5,6 +5,10 @@ import {
   Coins,
   DataTransferBoth,
   EditPencil,
+<<<<<<< HEAD
+=======
+  MoreHoriz,
+>>>>>>> origin/dev
   NavArrowDown,
   NavArrowLeft,
   NavArrowRight,
@@ -60,8 +64,13 @@ import { eventText, mergeActivity } from '@/lib/activity';
 import { CATEGORIES, categoryLabel, type CategoryCode } from '@/lib/category';
 import { currencyFlag } from '@/lib/flag';
 import { formatForeign } from '@/lib/money';
+<<<<<<< HEAD
 import { buildScheduleDays, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
 import { spotBadgeText, spotProgress, spotStage, spotStatusText, spotTotals, type SpotStage } from '@/lib/spotSettle';
+=======
+import { buildScheduleDays, type ScheduleItem } from '@/lib/schedule';
+import { qrProgress, spotStatusText, spotTotals } from '@/lib/spotSettle';
+>>>>>>> origin/dev
 import { buildTripDays, dateTab, filterByCategory } from '@/lib/tripDays';
 import type { FeedRow } from '@/services/api';
 import type { RoomMember } from '@/types/domain';
@@ -276,7 +285,11 @@ export default function RoomHome() {
   const period = roomPeriod(room);
   const topBar = (
     <View
+<<<<<<< HEAD
       className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-[11px]"
+=======
+      className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-3"
+>>>>>>> origin/dev
       style={{ zIndex: 1 }}
     >
       <Pressable
@@ -560,8 +573,11 @@ export default function RoomHome() {
       }
       spots={spotView.cards}
       onSpot={openSpotSettle}
+<<<<<<< HEAD
       tipScheduleId={tipScheduleId}
       onCloseTip={tip.dismiss}
+=======
+>>>>>>> origin/dev
     />
   );
 

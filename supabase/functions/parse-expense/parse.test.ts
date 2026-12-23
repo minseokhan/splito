@@ -482,6 +482,7 @@ Deno.test("kind 'voice': current 형식이 틀리면 INVALID_INPUT", async () =>
     assertEquals(r.ok ? 'ok' : r.code, 'INVALID_INPUT');
   }
 });
+<<<<<<< HEAD
 
 // ── 지출-일정 자동 연결(노션 45번): 일정 이름을 같은 호출에 실어 보내고 AI 추천 이름을 받는다.
 const SCHEDULES = [{ date: '2026-10-21', title: '이치란 라멘' }, { date: '2026-10-21', title: '오사카성' }];
@@ -539,3 +540,5 @@ Deno.test('schedules: 60개 초과·이름 80자 초과·빈 이름·날짜 형�
   const r = await parseExpense(f.deps, textReq('一蘭 3280円', { schedules: many.slice(0, 60) }));
   assert(r.ok);
 });
+=======
+>>>>>>> origin/dev

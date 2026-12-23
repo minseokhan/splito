@@ -121,8 +121,11 @@ export function ScheduleSection({
   onOpenExpense,
   spots,
   onSpot,
+<<<<<<< HEAD
   tipScheduleId,
   onCloseTip,
+=======
+>>>>>>> origin/dev
 }: Props) {
   return (
     <View className="gap-3 px-5">
