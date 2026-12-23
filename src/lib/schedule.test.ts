@@ -88,9 +88,9 @@ describe('buildScheduleDays', () => {
     expect(days.find((d) => d.dayIndex === 1)!.cards.map((c) => c.item.title)).toEqual(['하라주쿠', '신주쿠', '시부야']);
   });
 
-  it('여행 기간만큼 일차 칸을 만든다(일정이 없는 날도)', () => {
+  it('여행 기간만큼 일차 칸을 만들고(일정이 없는 날도), 여행 전은 맨 아래에 둔다', () => {
     const days = buildScheduleDays({ items, expenses: [], hiddenIds: [], startDate: START, endDate: END });
-    expect(days.map((d) => d.dayIndex)).toEqual([0, 1, 2, 3, 4]);
+    expect(days.map((d) => d.dayIndex)).toEqual([1, 2, 3, 4, 0]);
   });
 
   it("날짜 제목은 'N일차 · M.D (요일)', 여행 전은 '여행 전'", () => {
@@ -270,7 +270,7 @@ describe('buildScheduleDays', () => {
       startDate: START,
       endDate: END,
     });
-    expect(days[days.length - 1].dayIndex).toBe(6);
+    expect(days.map((d) => d.dayIndex)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   });
 
   it('기간이 없으면 여행 전 칸만 만든다', () => {

@@ -141,7 +141,8 @@ export function buildScheduleDays<E extends SchedulableExpense>({
       hasExpense: dayExpenses.length > 0,
     });
   }
-  return out;
+  // 여행 전(0)은 맨 아래 — 지출 내역 보기와 같은 순서(앱 검토 11번).
+  return [...out.slice(1), out[0]];
 }
 
 // 같은 가게로 연결된 지출은 일정 이름과 겹치므로 가게 이름 대신 품목 요약을 쓴다(노션 45번).
