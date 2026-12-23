@@ -376,7 +376,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   const conflictDay = dayIndexOfDate(draft.paidLocalDate, room?.start_date ?? null, room?.end_date ?? null);
   const conflictDayLabel = conflictDay === 0 ? '여행 전' : `${conflictDay}일차`;
   // 저장하면 오늘 권장액을 넘는지(명세 §8·§9-4). 결제일이 오늘일 때만 뜻이 있다.
-  const todayLocal = kstToday(new Date());
+  // 결제일 달력의 '오늘' 칩·상한은 여행지(기기) 날짜 기준. KST로 하면 해외에서 하루 밀렸다(팀원 제보 12/24).
+  const todayLocal = localToday();
   const budgetWarn =
     draft.paidLocalDate === todayLocal && room?.start_date
       ? overRecWarning(

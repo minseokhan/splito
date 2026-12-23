@@ -1,4 +1,4 @@
-import { addDays, calendarOpenMonth, dateLabel, monthGrid, monthTitle, shiftMonth, shortDate, tripDayTag, WEEKDAYS } from './calendar';
+import { addDays, calendarOpenMonth, localDate, dateLabel, monthGrid, monthTitle, shiftMonth, shortDate, tripDayTag, WEEKDAYS } from './calendar';
 
 describe('monthGrid', () => {
   it('일요일부터 시작하는 7열 격자, 1일 앞은 빈칸', () => {
@@ -75,6 +75,13 @@ describe('addDays', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2026-10-22', 0)).toBe('2026-10-22');
+  });
+});
+
+describe('localDate', () => {
+  it('기기 현지 시각의 날짜(KST가 아님) — 포르투갈 23일 밤이면 한국이 24일이어도 23일', () => {
+    expect(localDate(new Date(2026, 11, 23, 23, 30))).toBe('2026-12-23');
+    expect(localDate(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
   });
 });
 
