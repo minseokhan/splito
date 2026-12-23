@@ -36,7 +36,7 @@ describe('groupFeed', () => {
   });
 });
 
-// 노션 11번: 같은 날은 결제 시각 늦은 순 → 시각이 없거나 같으면 기록 시각 늦은 순.
+// 앱 검토 11번(2026-12-23 갱신): 결제 시각은 보지 않는다. 같은 날은 나중에 올린(기록한) 지출이 위.
 describe('newestFirst', () => {
   const r = (id: string, paidLocalDate: string, paidLocalTime: string | null, createdAt: string) => ({
     id,
@@ -51,23 +51,13 @@ describe('newestFirst', () => {
     expect(ids([...rows].sort(newestFirst))).toEqual(['b', 'a']);
   });
 
-  it('같은 날은 결제 시각 늦은 순, 시각 없는 지출은 뒤', () => {
+  it('같은 날은 결제 시각과 상관없이 나중에 올린 지출이 위', () => {
     const rows = [
-      r('noTime', '2026-10-20', null, '2026-10-20T23:00:00Z'),
-      r('noon', '2026-10-20', '12:05', '2026-10-20T01:00:00Z'),
-      r('night', '2026-10-20', '19:10', '2026-10-20T00:00:00Z'),
+      r('first', '2026-10-20', '19:10', '2026-10-20T01:00:00Z'),
+      r('second', '2026-10-20', '08:00', '2026-10-20T02:00:00Z'),
+      r('third', '2026-10-20', null, '2026-10-20T03:00:00Z'),
     ];
-    expect(ids([...rows].sort(newestFirst))).toEqual(['night', 'noon', 'noTime']);
-  });
-
-  it('시각이 같거나 없으면 기록 시각 늦은 순', () => {
-    const rows = [
-      r('t1', '2026-10-20', '12:00', '2026-10-20T01:00:00Z'),
-      r('t2', '2026-10-20', '12:00', '2026-10-20T02:00:00Z'),
-      r('n1', '2026-10-20', null, '2026-10-20T01:00:00Z'),
-      r('n2', '2026-10-20', null, '2026-10-20T02:00:00Z'),
-    ];
-    expect(ids([...rows].sort(newestFirst))).toEqual(['t2', 't1', 'n2', 'n1']);
+    expect(ids([...rows].sort(newestFirst))).toEqual(['third', 'second', 'first']);
   });
 
   it('groupFeed도 같은 순서를 쓴다', () => {
@@ -76,7 +66,7 @@ describe('newestFirst', () => {
       r('rossio', '2026-10-20', '18:30', '2026-10-20T01:00:00Z'),
       r('pingo', '2026-10-20', null, '2026-10-20T09:00:00Z'),
     ];
-    expect(ids(groupFeed(rows, null)[0].data)).toEqual(['rossio', 'sangria', 'pingo']);
+    expect(ids(groupFeed(rows, null)[0].data)).toEqual(['pingo', 'sangria', 'rossio']);
   });
 });
 

@@ -2,14 +2,12 @@ import { categoryLabel } from './category';
 
 export type FeedSection<T> = { key: string; title: string; data: T[] };
 
-type Ordered = { paidLocalDate: string; paidLocalTime?: string | null; createdAt: string };
+type Ordered = { paidLocalDate: string; createdAt: string };
 
-// 최신순(앱 검토 11번): 결제일 늦은 순 → 결제 시각 늦은 순(없으면 뒤) → 기록 시각 늦은 순.
-// = ORDER BY paid_local_date DESC, paid_local_time DESC NULLS LAST, created_at DESC. HH:MM이라 문자열 비교로 충분하다.
+// 최신순(앱 검토 11번, 2026-12-23 갱신): 결제일 늦은 순 → 같은 날은 나중에 올린(기록한) 순. 결제 시각은 보지 않는다.
+// = ORDER BY paid_local_date DESC, created_at DESC.
 export function newestFirst(a: Ordered, b: Ordered): number {
-  const ta = a.paidLocalTime ?? '';
-  const tb = b.paidLocalTime ?? '';
-  return b.paidLocalDate.localeCompare(a.paidLocalDate) || tb.localeCompare(ta) || b.createdAt.localeCompare(a.createdAt);
+  return b.paidLocalDate.localeCompare(a.paidLocalDate) || b.createdAt.localeCompare(a.createdAt);
 }
 
 // 지출 제목은 선택값(앱 검토 4번). 비면 첫 품목명, 그것도 없으면 카테고리명.

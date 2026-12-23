@@ -142,39 +142,33 @@ describe('buildScheduleDays', () => {
     expect(card.sum).toBe(100_000);
   });
 
-  it('일정 안은 결제 시각 오름차순, 그 외 지출은 최신순이다(앱 검토 11번)', () => {
+  it('일정 안·그 외 지출 모두 결제 시각과 상관없이 나중에 올린 지출이 위(앱 검토 11번)', () => {
     const days = buildScheduleDays({
       items,
       expenses: [
-        exp('late', '2025-10-20', 1, 's12', '19:10'),
-        exp('early', '2025-10-20', 1, 's12', '12:05'),
+        exp('in1', '2025-10-20', 1, 's12', '08:00', '2025-10-20T01:00:00Z'),
+        exp('in2', '2025-10-20', 1, 's12', '19:10', '2025-10-20T02:00:00Z'),
+        exp('in3', '2025-10-20', 1, 's12', '12:05', '2025-10-20T03:00:00Z'),
+        exp('x1', '2025-10-20', 1, null, '18:30', '2025-10-20T01:00:00Z'),
         exp('x2', '2025-10-20', 1, null, null, '2025-10-20T09:00:00Z'),
-        exp('x1', '2025-10-20', 1, null, null, '2025-10-20T08:00:00Z'),
       ],
       hiddenIds: [],
       startDate: START,
       endDate: END,
     });
     const day1 = days.find((d) => d.dayIndex === 1)!;
-    expect(day1.cards.find((c) => c.item.id === 's12')!.expenses.map((e) => e.id)).toEqual(['early', 'late']);
+    expect(day1.cards.find((c) => c.item.id === 's12')!.expenses.map((e) => e.id)).toEqual(['in3', 'in2', 'in1']);
     expect(day1.extra.map((e) => e.id)).toEqual(['x2', 'x1']);
   });
 
-  it('그 외 지출: 결제 시각 늦은 순, 시각 없는 지출은 뒤 / 여행 전은 결제일 늦은 순', () => {
+  it('여행 전은 결제일 늦은 순', () => {
     const days = buildScheduleDays({
       items,
-      expenses: [
-        exp('sangria', '2025-10-20', 1, null, '13:00', '2025-10-20T05:00:00Z'),
-        exp('rossio', '2025-10-20', 1, null, '18:30', '2025-10-20T01:00:00Z'),
-        exp('pingo', '2025-10-20', 1, null, null, '2025-10-20T09:00:00Z'),
-        exp('pre-old', '2025-10-10', 1),
-        exp('pre-new', '2025-10-18', 1),
-      ],
+      expenses: [exp('pre-old', '2025-10-10', 1), exp('pre-new', '2025-10-18', 1)],
       hiddenIds: [],
       startDate: START,
       endDate: END,
     });
-    expect(days.find((d) => d.dayIndex === 1)!.extra.map((e) => e.id)).toEqual(['rossio', 'sangria', 'pingo']);
     expect(days.find((d) => d.dayIndex === 0)!.extra.map((e) => e.id)).toEqual(['pre-new', 'pre-old']);
   });
 

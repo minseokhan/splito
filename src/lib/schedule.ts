@@ -75,8 +75,7 @@ function header(dayIndex: number, startDate: string | null): string {
   return `${dayIndex}일차 · ${m}.${d} (${weekday(key)})`;
 }
 
-// 일정 안 지출은 결제 시각 오름차순(노션 11번). 시각을 모르면 기록 시각으로 잇는다. 그 외 지출은 최신순(앱 검토 11번).
-const paidOrder = (e: SchedulableExpense) => `${e.paidLocalDate} ${e.paidLocalTime ?? ''} ${e.createdAt}`;
+// 일정 안·그 외 지출 모두 최신순 — 나중에 올린 지출이 위(앱 검토 11번, 2026-12-23 갱신).
 
 type Args<E extends SchedulableExpense> = {
   items: ScheduleItem[];
@@ -97,7 +96,7 @@ export function buildScheduleDays<E extends SchedulableExpense>({
   const byItem = new Map<string, E[]>(items.map((i) => [i.id, []]));
   const loose: E[] = [];
   // 사라진 일정을 가리키는 지출은 연결이 없는 것으로 본다(연동 해제 후 schedule_id를 보관하므로 생긴다).
-  const sorted = [...expenses].sort((a, b) => paidOrder(a).localeCompare(paidOrder(b)));
+  const sorted = [...expenses].sort(newestFirst);
   for (const e of sorted) {
     const bucket = e.scheduleId ? byItem.get(e.scheduleId) : undefined;
     if (bucket) bucket.push(e);
