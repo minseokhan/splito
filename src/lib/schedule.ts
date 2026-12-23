@@ -1,5 +1,5 @@
 // 패키지 일정 표시 로직. 정산·순잔액과 무관한 표시용 메타데이터다(ADR-006: 계산의 정답은 서버).
-import { weekday } from './feed';
+import { expenseTitle, newestFirst, weekday } from './feed';
 import { merchantMatchesSchedule } from './scheduleLink';
 
 export const PRE_TRIP = 'pre-trip';
@@ -75,7 +75,7 @@ function header(dayIndex: number, startDate: string | null): string {
   return `${dayIndex}일차 · ${m}.${d} (${weekday(key)})`;
 }
 
-// 결제 시각 오름차순(노션 11번). 시각을 모르면 기록 시각으로 잇는다.
+// 일정 안 지출은 결제 시각 오름차순(노션 11번). 시각을 모르면 기록 시각으로 잇는다. 그 외 지출은 최신순(앱 검토 11번).
 const paidOrder = (e: SchedulableExpense) => `${e.paidLocalDate} ${e.paidLocalTime ?? ''} ${e.createdAt}`;
 
 type Args<E extends SchedulableExpense> = {
@@ -126,7 +126,7 @@ export function buildScheduleDays<E extends SchedulableExpense>({
         showEst: it.optional && linked.length === 0,
       });
     }
-    const extra = loose.filter((e) => dayIndexOfDate(e.paidLocalDate, startDate, endDate) === d);
+    const extra = loose.filter((e) => dayIndexOfDate(e.paidLocalDate, startDate, endDate) === d).sort(newestFirst);
     // 숨긴 카드는 '지출이 없는 선택관광'뿐이라 합계에서 빠질 지출이 없다.
     const dayExpenses = [...cards.flatMap((c) => c.expenses), ...extra];
     out.push({
@@ -145,8 +145,14 @@ export function buildScheduleDays<E extends SchedulableExpense>({
 }
 
 // 같은 가게로 연결된 지출은 일정 이름과 겹치므로 가게 이름 대신 품목 요약을 쓴다(노션 45번).
-export function scheduleExpenseTitle(merchant: string | null, scheduleTitle: string, itemNames: string[]): string {
-  if (!merchant) return '지출';
+// 가게 이름이 없으면 목록 공통 규칙(첫 품목명 → 카테고리명, 앱 검토 4번).
+export function scheduleExpenseTitle(
+  merchant: string | null,
+  scheduleTitle: string,
+  itemNames: string[],
+  category: string,
+): string {
+  if (!merchant?.trim()) return expenseTitle(merchant, itemNames, category);
   if (itemNames.length === 0 || !merchantMatchesSchedule(merchant, scheduleTitle)) return merchant;
   return itemNames.length > 1 ? `${itemNames[0]} 외 ${itemNames.length - 1}개` : itemNames[0];
 }

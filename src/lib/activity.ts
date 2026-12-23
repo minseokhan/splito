@@ -60,14 +60,15 @@ function kstDate(iso: string): string {
 }
 
 // 이벤트를 KST 날짜를 결제일처럼 취급해 groupFeed에 태운 뒤 원래 객체로 되돌린다.
-export function mergeActivity<T extends { createdAt: string; paidLocalDate: string }>(
+// 지출의 결제 시각도 넘겨야 지출 내역이 일정표와 같은 최신순이 된다(앱 검토 11번). 이벤트는 시각 없음(기록 시각순).
+export function mergeActivity<T extends { createdAt: string; paidLocalDate: string; paidLocalTime?: string | null }>(
   expenses: T[],
   events: RoomEvent[],
   roomStartDate: string | null,
 ): FeedSection<T | RoomEvent>[] {
   const rows = [
-    ...expenses.map((item) => ({ paidLocalDate: item.paidLocalDate, createdAt: item.createdAt, item: item as T | RoomEvent })),
-    ...events.map((item) => ({ paidLocalDate: kstDate(item.createdAt), createdAt: item.createdAt, item: item as T | RoomEvent })),
+    ...expenses.map((item) => ({ paidLocalDate: item.paidLocalDate, paidLocalTime: item.paidLocalTime ?? null, createdAt: item.createdAt, item: item as T | RoomEvent })),
+    ...events.map((item) => ({ paidLocalDate: kstDate(item.createdAt), paidLocalTime: null, createdAt: item.createdAt, item: item as T | RoomEvent })),
   ];
   return groupFeed(rows, roomStartDate).map((s) => ({ ...s, data: s.data.map((r) => r.item) }));
 }

@@ -1,4 +1,21 @@
+import { categoryLabel } from './category';
+
 export type FeedSection<T> = { key: string; title: string; data: T[] };
+
+type Ordered = { paidLocalDate: string; paidLocalTime?: string | null; createdAt: string };
+
+// 최신순(앱 검토 11번): 결제일 늦은 순 → 결제 시각 늦은 순(없으면 뒤) → 기록 시각 늦은 순.
+// = ORDER BY paid_local_date DESC, paid_local_time DESC NULLS LAST, created_at DESC. HH:MM이라 문자열 비교로 충분하다.
+export function newestFirst(a: Ordered, b: Ordered): number {
+  const ta = a.paidLocalTime ?? '';
+  const tb = b.paidLocalTime ?? '';
+  return b.paidLocalDate.localeCompare(a.paidLocalDate) || tb.localeCompare(ta) || b.createdAt.localeCompare(a.createdAt);
+}
+
+// 지출 제목은 선택값(앱 검토 4번). 비면 첫 품목명, 그것도 없으면 카테고리명.
+export function expenseTitle(merchant: string | null, itemNames: string[], category: string): string {
+  return merchant?.trim() || itemNames[0] || categoryLabel(category);
+}
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -14,13 +31,8 @@ export function dateTitle(isoDate: string): string {
 }
 
 // 방 시작일 이전 결제는 맨 아래 "여행 전" 섹션(시작일 당일은 여행 중). 기간 밖도 숨기지 않는다(PRD §8).
-export function groupFeed<T extends { paidLocalDate: string; createdAt: string }>(
-  rows: T[],
-  roomStartDate: string | null,
-): FeedSection<T>[] {
-  const sorted = [...rows].sort(
-    (a, b) => b.paidLocalDate.localeCompare(a.paidLocalDate) || b.createdAt.localeCompare(a.createdAt),
-  );
+export function groupFeed<T extends Ordered>(rows: T[], roomStartDate: string | null): FeedSection<T>[] {
+  const sorted = [...rows].sort(newestFirst);
   const sections: FeedSection<T>[] = [];
   const preTrip: T[] = [];
   for (const r of sorted) {

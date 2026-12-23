@@ -2,10 +2,7 @@ import {
   buildScheduleDays,
   dayIndexOfDate,
   dayKeyOfIndex,
-<<<<<<< HEAD
   scheduleExpenseTitle,
-=======
->>>>>>> origin/dev
   type ScheduleItem,
 } from './schedule';
 
@@ -145,7 +142,7 @@ describe('buildScheduleDays', () => {
     expect(card.sum).toBe(100_000);
   });
 
-  it('일정 안·그 외 지출은 결제 시각 오름차순이다(노션 11번)', () => {
+  it('일정 안은 결제 시각 오름차순, 그 외 지출은 최신순이다(앱 검토 11번)', () => {
     const days = buildScheduleDays({
       items,
       expenses: [
@@ -160,7 +157,25 @@ describe('buildScheduleDays', () => {
     });
     const day1 = days.find((d) => d.dayIndex === 1)!;
     expect(day1.cards.find((c) => c.item.id === 's12')!.expenses.map((e) => e.id)).toEqual(['early', 'late']);
-    expect(day1.extra.map((e) => e.id)).toEqual(['x1', 'x2']);
+    expect(day1.extra.map((e) => e.id)).toEqual(['x2', 'x1']);
+  });
+
+  it('그 외 지출: 결제 시각 늦은 순, 시각 없는 지출은 뒤 / 여행 전은 결제일 늦은 순', () => {
+    const days = buildScheduleDays({
+      items,
+      expenses: [
+        exp('sangria', '2025-10-20', 1, null, '13:00', '2025-10-20T05:00:00Z'),
+        exp('rossio', '2025-10-20', 1, null, '18:30', '2025-10-20T01:00:00Z'),
+        exp('pingo', '2025-10-20', 1, null, null, '2025-10-20T09:00:00Z'),
+        exp('pre-old', '2025-10-10', 1),
+        exp('pre-new', '2025-10-18', 1),
+      ],
+      hiddenIds: [],
+      startDate: START,
+      endDate: END,
+    });
+    expect(days.find((d) => d.dayIndex === 1)!.extra.map((e) => e.id)).toEqual(['rossio', 'sangria', 'pingo']);
+    expect(days.find((d) => d.dayIndex === 0)!.extra.map((e) => e.id)).toEqual(['pre-new', 'pre-old']);
   });
 
   it('일정에 연결되지 않은 지출은 결제일의 그 외 지출로 간다', () => {
@@ -276,22 +291,23 @@ describe('scheduleExpenseTitle — 같은 가게로 연결된 지출은 품목 �
   const items = ['라멘 ×2', '차슈 추가', '생맥주 ×2'];
 
   it('가게 이름이 일정 이름과 맞으면 첫 품목 + 외 N개', () => {
-    expect(scheduleExpenseTitle('이치란 라멘 도톤보리점', '이치란 라멘', items)).toBe('라멘 ×2 외 2개');
+    expect(scheduleExpenseTitle('이치란 라멘 도톤보리점', '이치란 라멘', items, 'food')).toBe('라멘 ×2 외 2개');
   });
 
   it('품목이 하나면 그 이름만', () => {
-    expect(scheduleExpenseTitle('이치란', '이치란 라멘', ['라멘 ×2'])).toBe('라멘 ×2');
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', ['라멘 ×2'], 'food')).toBe('라멘 ×2');
   });
 
   it('가게가 다르면 가게 이름 그대로', () => {
-    expect(scheduleExpenseTitle('돈키호테', '이치란 라멘', items)).toBe('돈키호테');
+    expect(scheduleExpenseTitle('돈키호테', '이치란 라멘', items, 'food')).toBe('돈키호테');
   });
 
   it('품목을 모르면 가게 이름 그대로', () => {
-    expect(scheduleExpenseTitle('이치란', '이치란 라멘', [])).toBe('이치란');
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', [], 'food')).toBe('이치란');
   });
 
-  it('가게 이름이 없으면 지출', () => {
-    expect(scheduleExpenseTitle(null, '이치란 라멘', items)).toBe('지출');
+  it('가게 이름이 없으면 첫 품목명, 품목도 없으면 카테고리명(앱 검토 4번)', () => {
+    expect(scheduleExpenseTitle(null, '이치란 라멘', items, 'food')).toBe('라멘 ×2');
+    expect(scheduleExpenseTitle('', '이치란 라멘', [], 'food')).toBe('식비');
   });
 });

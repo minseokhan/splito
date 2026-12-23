@@ -32,6 +32,8 @@ type Props = {
   /** '…' 메뉴. pageY는 누른 위치(메뉴를 그 아래에 띄운다). */
   onMore: (item: ScheduleItem, pageY: number) => void;
   onAddSchedule: (dayIndex: number) => void;
+  /** 일정이 하나도 없는 여행: 날짜별 버튼 대신 맨 위에 [+ 일정 추가] 하나(앱 검토 12번 ②). */
+  onAddFirst?: () => void;
   onSkip: (scheduleId: string) => void;
   onUnhide: (dayIndex: number) => void;
   onOpenExpense: (expenseId: string) => void;
@@ -110,25 +112,40 @@ function ExpenseLine({ row, onPress }: { row: ScheduleRow; onPress: () => void }
   );
 }
 
+// 전체 너비 테두리 버튼(앱 검토 12번): 높이 48 · 테두리 1.5 · 흰 바탕 · 15/600 ink-500.
+// TODO(token): 시안 둥글기 14 → button(12), 테두리 #D5DAE3 → line-off(#C9CED8)
+function AddScheduleButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="h-12 flex-row items-center justify-center gap-1 rounded-button bg-white active:bg-app"
+      style={{ borderWidth: 1.5, borderColor: colors.line.off }}
+    >
+      <Icon as={Plus} size={16} color={colors.ink[500]} />
+      <Text className="font-semibold text-15 text-ink-500">일정 추가</Text>
+    </Pressable>
+  );
+}
+
 export function ScheduleSection({
   days,
   pkg,
   onOpenSchedule,
   onMore,
   onAddSchedule,
+  onAddFirst,
   onSkip,
   onUnhide,
   onOpenExpense,
   spots,
   onSpot,
-<<<<<<< HEAD
   tipScheduleId,
   onCloseTip,
-=======
->>>>>>> origin/dev
 }: Props) {
   return (
     <View className="gap-3 px-5">
+      {onAddFirst && <AddScheduleButton onPress={onAddFirst} />}
       {/* 여행 전은 지출이 있을 때만 — 일정을 더할 수 없는 날이다(명세 §6) */}
       {days
         .filter((d) => d.dayIndex > 0 || d.extra.length > 0)
@@ -236,15 +253,16 @@ export function ScheduleSection({
               <View className="gap-1.5">
                 {/* 여행 전은 날짜 줄이 이미 같은 말이라 라벨을 쓰지 않는다 */}
                 {d.dayIndex > 0 && <Text className="pl-1 text-13 text-ink-500">{d.extraLabel}</Text>}
-                <View className="gap-0.5 rounded-box bg-app py-2">
+                {/* 지출 내역 보기와 같은 흰 카드(앱 검토 10a) */}
+                <View className="gap-0.5 rounded-box border border-card-line bg-white py-2">
                   {d.extra.map((e) => (
                     <Pressable
                       key={e.id}
                       accessibilityRole="button"
                       onPress={() => onOpenExpense(e.id)}
-                      className="flex-row items-center gap-2.5 px-4 py-2"
+                      className="flex-row items-center gap-2.5 px-4 py-2 active:bg-app"
                     >
-                      <CategoryCircle code={e.category} onGray />
+                      <CategoryCircle code={e.category} />
                       <View className="min-w-0 flex-1 gap-0.5">
                         <Text className="font-semibold text-sm text-ink" numberOfLines={1}>
                           {e.title}
@@ -260,27 +278,8 @@ export function ScheduleSection({
               </View>
             )}
 
-            {/* 텍스트형 [+ 일정 추가](노션 42번 ④). 일정 없는 날은 파랑 14, 있는 날은 회색 13. '여행 전'에는 없다(명세 §6) */}
-            {d.dayIndex > 0 &&
-              (d.cards.length === 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onAddSchedule(d.dayIndex)}
-                  className="min-h-[40px] flex-row items-center justify-center gap-[3px] self-center rounded-badge px-3 active:bg-sky-50"
-                >
-                  <Icon as={Plus} size={15} color={colors.primary.text} />
-                  <Text className="font-semibold text-sm text-primary-text">일정 추가</Text>
-                </Pressable>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onAddSchedule(d.dayIndex)}
-                  className="-mt-0.5 min-h-[32px] flex-row items-center justify-center gap-[3px] self-center rounded-badge px-3 active:bg-muted"
-                >
-                  <Icon as={Plus} size={14} color={colors.ink[500]} />
-                  <Text className="font-semibold text-13 text-ink-500">일정 추가</Text>
-                </Pressable>
-              ))}
+            {/* 날짜마다 맨 아래 [+ 일정 추가](앱 검토 12번 ①). '여행 전'에는 없다(명세 §6). 일정이 하나도 없으면 맨 위 하나만(②) */}
+            {d.dayIndex > 0 && !onAddFirst && <AddScheduleButton onPress={() => onAddSchedule(d.dayIndex)} />}
 
             {d.hiddenCount > 0 && (
               <Pressable accessibilityRole="button" onPress={() => onUnhide(d.dayIndex)} className="pl-12">

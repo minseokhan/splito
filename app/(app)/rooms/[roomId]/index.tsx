@@ -5,10 +5,6 @@ import {
   Coins,
   DataTransferBoth,
   EditPencil,
-<<<<<<< HEAD
-=======
-  MoreHoriz,
->>>>>>> origin/dev
   NavArrowDown,
   NavArrowLeft,
   NavArrowRight,
@@ -64,13 +60,8 @@ import { eventText, mergeActivity } from '@/lib/activity';
 import { CATEGORIES, categoryLabel, type CategoryCode } from '@/lib/category';
 import { currencyFlag } from '@/lib/flag';
 import { formatForeign } from '@/lib/money';
-<<<<<<< HEAD
 import { buildScheduleDays, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
 import { spotBadgeText, spotProgress, spotStage, spotStatusText, spotTotals, type SpotStage } from '@/lib/spotSettle';
-=======
-import { buildScheduleDays, type ScheduleItem } from '@/lib/schedule';
-import { qrProgress, spotStatusText, spotTotals } from '@/lib/spotSettle';
->>>>>>> origin/dev
 import { buildTripDays, dateTab, filterByCategory } from '@/lib/tripDays';
 import type { FeedRow } from '@/services/api';
 import type { RoomMember } from '@/types/domain';
@@ -157,7 +148,12 @@ export default function RoomHome() {
         createdAt: r.createdAt,
         krwAmount: r.krwAmount,
         // 같은 가게로 연결된 지출은 일정 이름과 겹치므로 품목 요약(노션 45번)
-        title: scheduleExpenseTitle(r.merchant, scheduleItems.find((x) => x.id === r.scheduleId)?.title ?? '', r.itemNames),
+        title: scheduleExpenseTitle(
+          r.merchant,
+          scheduleItems.find((x) => x.id === r.scheduleId)?.title ?? '',
+          r.itemNames,
+          r.category,
+        ),
         who: `${name(r)} 결제${prepay ? ' · 하나투어' : ''}`,
         category: r.category,
         // 외화 크게 + 원화 작게 / 원화 결제는 원화만(노션 11번)
@@ -285,11 +281,7 @@ export default function RoomHome() {
   const period = roomPeriod(room);
   const topBar = (
     <View
-<<<<<<< HEAD
       className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-[11px]"
-=======
-      className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-3"
->>>>>>> origin/dev
       style={{ zIndex: 1 }}
     >
       <Pressable
@@ -477,7 +469,7 @@ export default function RoomHome() {
     </View>
   );
 
-  // 지출 내역(노션 13번): 날짜마다 흰 묶음 카드(위아래 6), 제목·합계는 카드 위 8, 행 구분선 없이 4 간격. 날짜 사이 6 + 위 6.
+  // 지출 내역(노션 13번): 날짜마다 흰 묶음 카드(위아래 8, 일정표 그 외 지출과 같다 — 앱 검토 10a), 제목·합계는 카드 위 8, 행 구분선 없이 2 간격. 날짜 사이 6 + 위 6.
   const expenseList =
     visibleSections.length === 0 ? (
       feed.isLoading ? null : (
@@ -509,7 +501,7 @@ export default function RoomHome() {
                   </Text>
                 )}
               </View>
-              <View className="gap-1 overflow-hidden rounded-box border border-card-line bg-white py-1.5">
+              <View className="gap-0.5 overflow-hidden rounded-box border border-card-line bg-white py-2">
                 {section.data.map((item) => (
                   <Fragment key={item.id}>
                     {'kind' in item ? (
@@ -562,6 +554,12 @@ export default function RoomHome() {
       }}
       onMore={(item, pageY) => setMoreAt({ item, top: pageY + 14 })}
       onAddSchedule={(dayIndex) => setDraft(newDraft(dayIndex))}
+      // 일정이 하나도 없으면 맨 위 버튼 하나(앱 검토 12번 ②). 날짜는 고른 날짜 탭, '전체'·'여행 전'이면 1일차.
+      onAddFirst={
+        scheduleItems.length === 0
+          ? () => setDraft(newDraft(scheduleDays.find((d) => d.key === activeTab)?.dayIndex || 1))
+          : undefined
+      }
       onSkip={(scheduleId) => setHidden.mutate({ scheduleId, hidden: true })}
       onUnhide={(dayIndex) =>
         scheduleItems
@@ -573,11 +571,8 @@ export default function RoomHome() {
       }
       spots={spotView.cards}
       onSpot={openSpotSettle}
-<<<<<<< HEAD
       tipScheduleId={tipScheduleId}
       onCloseTip={tip.dismiss}
-=======
->>>>>>> origin/dev
     />
   );
 
