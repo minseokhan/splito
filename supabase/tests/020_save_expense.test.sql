@@ -60,7 +60,7 @@ select set_config('t.mg', (select id::text from public.room_members where room_i
 select ok(not has_function_privilege('anon', 'public.save_expense(jsonb,integer)', 'execute'), 'anon save_expense 실행 불가');
 select ok(not has_function_privilege('anon', 'public.delete_expense(uuid,integer)', 'execute'), 'anon delete_expense 실행 불가');
 select ok(not has_function_privilege('anon', 'public.reconfirm_pending_fx(uuid)', 'execute'), 'anon reconfirm_pending_fx 실행 불가');
-select ok(not has_function_privilege('authenticated', 'public._lookup_fx(text,date)', 'execute'), '내부 헬퍼 _lookup_fx 실행 불가');
+select ok(not has_function_privilege('authenticated', 'public._lookup_fx(text,date,timestamptz)', 'execute'), '내부 헬퍼 _lookup_fx 실행 불가');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);
