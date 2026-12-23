@@ -2,7 +2,7 @@ import { NavArrowLeft, NavArrowRight } from 'iconoir-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { dateLabel, monthGrid, monthTitle, shiftMonth, WEEKDAYS } from '@/lib/calendar';
+import { calendarOpenMonth, dateLabel, monthGrid, monthTitle, shiftMonth, WEEKDAYS } from '@/lib/calendar';
 import { kstToday } from '@/lib/expenseForm';
 
 import { BottomSheet } from './BottomSheet';
@@ -39,9 +39,19 @@ export function DateSheet({ visible, onClose, title = '결제일', ...rest }: Pr
 type CalProps = Pick<Props, 'value' | 'onPick' | 'min' | 'max' | 'quick' | 'band'>;
 
 // 빠른 선택 칩 + 달력 + 결과 줄 + [선택]. 확정 전까지는 고른 날을 들고만 있는다.
+// 여행 기간 밖 날짜는 [선택]을 한 번 더 눌러야 확정된다(앱 검토 2번) — 연도까지 적은 경고를 먼저 보여 준다.
+// 확인 창을 따로 띄우지 않는 건 닫히는 시트 위의 모달이 iOS에서 무시되기 때문이다.
 function ConfirmCalendar({ resultLabel, onPick, ...rest }: CalProps & { resultLabel: (d: string) => string }) {
-  const [picked, setPicked] = useState(rest.value);
+  const [picked, setPickedRaw] = useState(rest.value);
+  const [warned, setWarned] = useState(false);
+  const setPicked = (d: string) => {
+    setPickedRaw(d);
+    setWarned(false);
+  };
   const blocked = (d: string) => (!!rest.max && d > rest.max) || (!!rest.min && d < rest.min);
+  const band = rest.band;
+  const outside = !!band && DATE_RE.test(picked) && (picked < band.start || (!!band.end && picked > band.end));
+  const choose = () => (outside && !warned ? setWarned(true) : onPick(picked));
   return (
     <View className="gap-4">
       {!!rest.quick?.length && (
@@ -68,8 +78,11 @@ function ConfirmCalendar({ resultLabel, onPick, ...rest }: CalProps & { resultLa
         <Text style={{ fontVariant: ['tabular-nums'] }} className="flex-1 font-semibold text-15 text-ink">
           {DATE_RE.test(picked) ? resultLabel(picked) : ''}
         </Text>
-        <PrimaryButton title="선택" size="md" disabled={!DATE_RE.test(picked)} onPress={() => onPick(picked)} />
+        <PrimaryButton title={warned ? '이 날짜로' : '선택'} size="md" disabled={!DATE_RE.test(picked)} onPress={choose} />
       </View>
+      {warned && (
+        <Text className="text-13 text-warning-text">여행 기간 밖 날짜예요({dateLabel(picked)}). 맞으면 [이 날짜로]를 눌러 주세요.</Text>
+      )}
     </View>
   );
 }
@@ -78,7 +91,8 @@ function ConfirmCalendar({ resultLabel, onPick, ...rest }: CalProps & { resultLa
 function Calendar({ value, onPick, min, max, band }: CalProps) {
   const today = kstToday(new Date());
   const blocked = (d: string) => (!!max && d > max) || (!!min && d < min);
-  const [month, setMonth] = useState(() => (DATE_RE.test(value) ? value : today).slice(0, 7));
+  // 결제일 연도가 여행과 다르면 여행 시작 달로 연다(앱 검토 2번).
+  const [month, setMonth] = useState(() => calendarOpenMonth(value, band?.start ?? null, band?.end ?? null) ?? today.slice(0, 7));
   const inBand = (d: string) => !!band && d >= band.start && (!band.end || d <= band.end);
 
   return (

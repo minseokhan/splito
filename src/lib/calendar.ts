@@ -60,3 +60,12 @@ const firstOfDay = (isoDate: string) => {
   const [y, m, d] = isoDate.split('-').map(Number);
   return Date.UTC(y, m - 1, d);
 };
+
+// 결제일 달력을 처음 열 달. 결제일 연도가 여행 시작 연도와 다르면 AI가 연도를 잘못 읽은 경우가 대부분이라
+// (영수증 '26-12-20' → 2020-12-26) 여행 시작 달로 연다 — 날짜만 고쳐 틀린 연도가 남는 걸 막는다(앱 검토 2번).
+export function calendarOpenMonth(value: string, tripStart: string | null, tripEnd: string | null = null): string | null {
+  const v = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  const years = [tripStart, tripEnd].map((d) => d?.slice(0, 4));
+  if (tripStart && (!v || !years.includes(v.slice(0, 4)))) return tripStart.slice(0, 7);
+  return v ? v.slice(0, 7) : null;
+}
