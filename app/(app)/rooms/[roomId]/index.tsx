@@ -32,7 +32,6 @@ import { afterSheet } from '@/components/BottomSheet';
 import { ExpenseCard, type ExpenseSpotBadge } from '@/components/ExpenseCard';
 import { FlightIcon } from '@/components/FlightIcon';
 import { Icon } from '@/components/Icon';
-import { InviteSheet } from '@/components/InviteSheet';
 import { MenuPopover, type MenuAnchor } from '@/components/MenuPopover';
 import { roomPeriod } from '@/components/RoomCard';
 import { formatKrw } from '@/components/Money';
@@ -123,7 +122,6 @@ export default function RoomHome() {
   const [peopleAt, setPeopleAt] = useState<{ top: number; right: number } | null>(null);
   const [catAt, setCatAt] = useState<MenuAnchor | null>(null);
   const [moreAt, setMoreAt] = useState<{ item: ScheduleItem; top: number } | null>(null);
-  const [inviteOpen, setInviteOpen] = useState(false);
   const toast = useToast();
   // ── 일정표: 자유여행·패키지 모두. 패키지(예약 연동)만 시간·포함 사항·이 자리 정산이 있다.
   const { data: booking } = useTripBooking(roomId);
@@ -255,8 +253,7 @@ export default function RoomHome() {
   }));
   // eventText는 profile id(actor)와 참여자 id(target)를 모두 이름으로 찾는다.
   const names = Object.fromEntries([...members.map((m) => [m.id, m.name]), ...userName]);
-  // 참여자(게스트 포함) 2명 이상일 때만 정산·공금을 연다. 혼자면 초대 시트로 유도한다.
-  const together = room.memberCount >= 2;
+  // 정산·공금은 혼자여도 바로 화면으로 간다(노션 앱 검토 0번). 혼자면 정산 화면이 초대 안내를 보여 준다.
   const go = (pathname: '/rooms/[roomId]/settle' | '/rooms/[roomId]/pool' | '/rooms/[roomId]/members' | '/rooms/[roomId]/edit') =>
     router.push({ pathname, params: { roomId } });
   // 기간이 없는 방은 날짜를 못 만들어 일정표가 없다 → 지출 내역만, 전환 버튼도 없다.
@@ -355,14 +352,14 @@ export default function RoomHome() {
             label="정산하기"
             icon={Coins}
             iconColor={colors.primary.text}
-            onPress={() => (together ? go('/rooms/[roomId]/settle') : setInviteOpen(true))}
+            onPress={() => go('/rooms/[roomId]/settle')}
           />
           <View className="w-px bg-line" />
           <Segment
             label="공금 지갑"
             icon={Wallet}
             iconColor={colors.warning.DEFAULT}
-            onPress={() => (together ? go('/rooms/[roomId]/pool') : setInviteOpen(true))}
+            onPress={() => go('/rooms/[roomId]/pool')}
           />
           <View className="w-px bg-line" />
           <Segment
@@ -637,7 +634,6 @@ export default function RoomHome() {
           )
         }
       />
-      <InviteSheet roomId={roomId} visible={inviteOpen} onClose={() => setInviteOpen(false)} />
       <ScheduleDetailSheet
         card={detail?.card ?? null}
         dayLabel={detail?.dayLabel ?? ''}
