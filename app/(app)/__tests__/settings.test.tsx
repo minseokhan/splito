@@ -1,10 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
-<<<<<<< HEAD
 import { api } from '@/services/api';
-=======
->>>>>>> origin/dev
 import { deleteAccount } from '@/services/auth';
 
 import Settings from '../settings';
@@ -19,15 +16,10 @@ jest.mock('@/services/auth', () => ({
   updateNickname: jest.fn(),
   updatePushEnabled: jest.fn(),
 }));
-<<<<<<< HEAD
 jest.mock('@/services/api', () => ({ api: { updatePushCategory: jest.fn() } }));
 let mockProfile: Record<string, unknown> = { nickname: '민지' };
 jest.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({ session: { user: { app_metadata: { provider: 'kakao' } } }, profile: mockProfile, refreshProfile: jest.fn() }),
-=======
-jest.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ session: { user: { app_metadata: { provider: 'kakao' } } }, profile: { nickname: '민지' }, refreshProfile: jest.fn() }),
->>>>>>> origin/dev
 }));
 jest.mock('@/hooks/usePayoutAccount', () => ({ useMyPayoutAccount: () => ({ data: null }) }));
 let mockRooms: unknown[] = [];
@@ -79,7 +71,6 @@ describe('내 정보 · 회원 탈퇴', () => {
     expect(mockToast).toHaveBeenCalledWith('탈퇴했어요. 그동안 이용해 주셔서 고마워요');
   });
 });
-<<<<<<< HEAD
 
 describe('내 정보 · 알림 설정(노션 44번)', () => {
   beforeEach(() => {
@@ -104,5 +95,3 @@ describe('내 정보 · 알림 설정(노션 44번)', () => {
     expect(screen.getByRole('switch', { name: '정산 알림' })).toBeDisabled();
   });
 });
-=======
->>>>>>> origin/dev
