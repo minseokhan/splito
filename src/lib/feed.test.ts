@@ -1,4 +1,4 @@
-import { dateTitle, groupFeed, payerRecorderLabel, visibleToMe } from './feed';
+import { dateTitle, expenseTitle, groupFeed, newestFirst, payerRecorderLabel, visibleToMe } from './feed';
 
 const row = (id: string, paidLocalDate: string, createdAt: string) => ({ id, paidLocalDate, createdAt });
 
@@ -33,6 +33,55 @@ describe('groupFeed', () => {
     const copy = [...rows];
     groupFeed(rows, null);
     expect(rows).toEqual(copy);
+  });
+});
+
+// 앱 검토 11번(2026-12-23 갱신): 결제 시각은 보지 않는다. 같은 날은 나중에 올린(기록한) 지출이 위.
+describe('newestFirst', () => {
+  const r = (id: string, paidLocalDate: string, paidLocalTime: string | null, createdAt: string) => ({
+    id,
+    paidLocalDate,
+    paidLocalTime,
+    createdAt,
+  });
+  const ids = (rows: { id: string }[]) => rows.map((x) => x.id);
+
+  it('결제일 늦은 순', () => {
+    const rows = [r('a', '2026-10-20', '23:00', 'z'), r('b', '2026-10-21', '01:00', 'a')];
+    expect(ids([...rows].sort(newestFirst))).toEqual(['b', 'a']);
+  });
+
+  it('같은 날은 결제 시각과 상관없이 나중에 올린 지출이 위', () => {
+    const rows = [
+      r('first', '2026-10-20', '19:10', '2026-10-20T01:00:00Z'),
+      r('second', '2026-10-20', '08:00', '2026-10-20T02:00:00Z'),
+      r('third', '2026-10-20', null, '2026-10-20T03:00:00Z'),
+    ];
+    expect(ids([...rows].sort(newestFirst))).toEqual(['third', 'second', 'first']);
+  });
+
+  it('groupFeed도 같은 순서를 쓴다', () => {
+    const rows = [
+      r('sangria', '2026-10-20', '13:00', '2026-10-20T05:00:00Z'),
+      r('rossio', '2026-10-20', '18:30', '2026-10-20T01:00:00Z'),
+      r('pingo', '2026-10-20', null, '2026-10-20T09:00:00Z'),
+    ];
+    expect(ids(groupFeed(rows, null)[0].data)).toEqual(['pingo', 'sangria', 'rossio']);
+  });
+});
+
+// 노션 4번: 제목은 선택값. 비면 첫 품목명 → 카테고리명.
+describe('expenseTitle', () => {
+  it('제목이 있으면 그대로', () => {
+    expect(expenseTitle('호시우', ['커피'], 'food')).toBe('호시우');
+  });
+  it('제목이 비면 첫 품목명', () => {
+    expect(expenseTitle(null, ['라멘 ×2', '맥주'], 'food')).toBe('라멘 ×2');
+    expect(expenseTitle('  ', ['라멘'], 'food')).toBe('라멘');
+  });
+  it('품목도 없으면 카테고리명', () => {
+    expect(expenseTitle(null, [], 'transport')).toBe('교통');
+    expect(expenseTitle('', [], 'other')).toBe('기타');
   });
 });
 

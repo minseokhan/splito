@@ -60,6 +60,13 @@ insert into public.expenses (id, room_id, created_by, payer_kind, payer_member_i
   values ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001',
     '00000000-0000-0000-0000-00000000000a', 'member', '20000000-0000-0000-0000-00000000001a', 'manual',
     '2026-10-21', 'KRW', 20000, 20000, 'krw');
+-- 지출 알림은 품목·대상 인원까지 들어간 커밋 시점에 돈다(20261201110000). 테스트는 그 시점을 당긴다.
+insert into public.expense_items (expense_id, room_id, position, name_original, amount_original, krw_amount)
+  values ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 0, '품목', 20000, 20000);
+insert into public.expense_scope (expense_id, member_id, room_id)
+  select '30000000-0000-0000-0000-000000000002', id, '10000000-0000-0000-0000-000000000001' from public.room_members
+  where id in ('20000000-0000-0000-0000-00000000001a', '20000000-0000-0000-0000-00000000001b');
+set constraints all immediate;
 select is((select count(*) from net.http_request_queue)::int, 1, '공동 지출 등록이 푸시 요청을 큐에 넣는다');
 select is((select jsonb_build_array(q.b -> 'tokens', q.b ->> 'path')
             from (select convert_from(body, 'UTF8')::jsonb b from net.http_request_queue) q),

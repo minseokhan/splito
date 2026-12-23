@@ -86,19 +86,19 @@ begin
   perform pg_temp.act(u_s); perform public.join_room((select invite_token from public.rooms where id = r));
   h := pg_temp.mid(r, u_h); j := pg_temp.mid(r, u_j); s := pg_temp.mid(r, u_s);
 
-  -- 일정표: 시간 있는 것 / 없는 것
+  -- 일정표: 시간 있는 것 / 없는 것. day_index 0 = 여행 전, 1 = 1일차(package_booking 마이그레이션).
   perform pg_temp.act(u_h);
-  perform pg_temp.sched(r, 0, '14:30', '간사이공항 도착');
-  sc0 := pg_temp.sched(r, 0, '16:00', '도톤보리 호텔 체크인');
-  perform pg_temp.sched(r, 0, null, '도톤보리 산책');
-  sc1 := pg_temp.sched(r, 0, '19:00', '이치란 라멘', 30000);
-  sc2 := pg_temp.sched(r, 1, '08:30', '유니버설 스튜디오 재팬', 250000);
-  sc3 := pg_temp.sched(r, 1, null, '이자카야 저녁');
-  perform pg_temp.sched(r, 2, '09:00', '교토 이동 (JR)');
-  sc4 := pg_temp.sched(r, 2, '11:00', '기요미즈데라');
-  sc5 := pg_temp.sched(r, 2, null, '돈키호테 쇼핑');
-  perform pg_temp.sched(r, 3, null, '체크아웃');
-  perform pg_temp.sched(r, 3, '15:20', '간사이공항 출발');
+  perform pg_temp.sched(r, 1, '14:30', '간사이공항 도착');
+  sc0 := pg_temp.sched(r, 1, '16:00', '도톤보리 호텔 체크인');
+  perform pg_temp.sched(r, 1, null, '도톤보리 산책');
+  sc1 := pg_temp.sched(r, 1, '19:00', '이치란 라멘', 30000);
+  sc2 := pg_temp.sched(r, 2, '08:30', '유니버설 스튜디오 재팬', 250000);
+  sc3 := pg_temp.sched(r, 2, null, '이자카야 저녁');
+  perform pg_temp.sched(r, 3, '09:00', '교토 이동 (JR)');
+  sc4 := pg_temp.sched(r, 3, '11:00', '기요미즈데라');
+  sc5 := pg_temp.sched(r, 3, null, '돈키호테 쇼핑');
+  perform pg_temp.sched(r, 4, null, '체크아웃');
+  perform pg_temp.sched(r, 4, '15:20', '간사이공항 출발');
 
   -- 공금 지갑: 통장 주인 한민석, 1인 3만원
   perform public.set_pool(r, true, h, array['7713']);
@@ -116,8 +116,12 @@ begin
   -- 여행 패스 (쓰기 RPC 없음: 개발 데이터는 SQL로 넣는다 — room_passes 마이그레이션 주석)
   insert into public.room_passes (room_id, paid_by_member_id, method) values (r, h, 'kakao');
 
-  -- 지출 (day 0)
+  -- 여행 전 지출: 숙소 사전 예약(원화 결제, 2026-12-23 추가)
   perform pg_temp.act(u_h);
+  perform pg_temp.exp(r, h, array[h, j, s], '2026-10-28', '21:30', 'KRW', 'manual', '교토 료칸 사전 예약', 'lodging',
+    jsonb_build_array(jsonb_build_object('name', '료칸 1박 (3인, 조식 포함)', 'amt', 360000)));
+
+  -- 지출 (1일차)
   perform pg_temp.exp(r, h, array[h, j, s], '2026-11-17', '15:10', 'JPY', 'manual', '난카이 라피트', 'transport',
     jsonb_build_array(jsonb_build_object('name', 'ラピート 大人', 'ko', '라피트 성인', 'qty', 3, 'amt', 4470)));
   e := pg_temp.exp(r, h, array[h, j, s], '2026-11-17', '16:05', 'JPY', 'card_text', '도톤보리 호텔', 'lodging',
@@ -206,14 +210,14 @@ begin
     'product_name', '방콕·파타야 5일 노쇼핑 특가', 'destination', '방콕', 'start_date', '2026-12-10',
     'end_date', '2026-12-14', 'pax', 2, 'paid_amount', 1798000, 'paid_at', '2026-11-05',
     'schedule', jsonb_build_array(
-      jsonb_build_object('day_index', 0, 'start_time', '09:20', 'title', '인천 출발 (TG659)', 'includes', jsonb_build_array('항공')),
-      jsonb_build_object('day_index', 0, 'start_time', '13:30', 'title', '방콕 도착 · 호텔 체크인', 'includes', jsonb_build_array('호텔', '가이드')),
-      jsonb_build_object('day_index', 1, 'start_time', '09:00', 'title', '왕궁 · 왓포 관광', 'includes', jsonb_build_array('입장료', '중식'), 'excludes', jsonb_build_array('가이드 팁')),
-      jsonb_build_object('day_index', 1, 'start_time', '19:00', 'title', '짜오프라야 디너 크루즈', 'optional', true, 'est_amount', 70000),
-      jsonb_build_object('day_index', 2, 'title', '파타야 이동 · 산호섬', 'includes', jsonb_build_array('전용 차량')),
-      jsonb_build_object('day_index', 2, 'start_time', '20:00', 'title', '알카자 쇼', 'optional', true, 'est_amount', 45000),
-      jsonb_build_object('day_index', 3, 'title', '자유 일정'),
-      jsonb_build_object('day_index', 4, 'start_time', '23:40', 'title', '방콕 출발 (TG656)', 'includes', jsonb_build_array('항공')))));
+      jsonb_build_object('day_index', 1, 'start_time', '09:20', 'title', '인천 출발 (TG659)', 'includes', jsonb_build_array('항공')),
+      jsonb_build_object('day_index', 1, 'start_time', '13:30', 'title', '방콕 도착 · 호텔 체크인', 'includes', jsonb_build_array('호텔', '가이드')),
+      jsonb_build_object('day_index', 2, 'start_time', '09:00', 'title', '왕궁 · 왓포 관광', 'includes', jsonb_build_array('입장료', '중식'), 'excludes', jsonb_build_array('가이드 팁')),
+      jsonb_build_object('day_index', 2, 'start_time', '19:00', 'title', '짜오프라야 디너 크루즈', 'optional', true, 'est_amount', 70000),
+      jsonb_build_object('day_index', 3, 'title', '파타야 이동 · 산호섬', 'includes', jsonb_build_array('전용 차량')),
+      jsonb_build_object('day_index', 3, 'start_time', '20:00', 'title', '알카자 쇼', 'optional', true, 'est_amount', 45000),
+      jsonb_build_object('day_index', 4, 'title', '자유 일정'),
+      jsonb_build_object('day_index', 5, 'start_time', '23:40', 'title', '방콕 출발 (TG656)', 'includes', jsonb_build_array('항공')))));
 
   -- 선결제: 앱 prepay 화면과 같은 방식(KRW 지출 + auto_prepay·budget_excluded 태그)
   e := pg_temp.exp(r, h, array[h, j], '2026-11-05', null, 'KRW', 'manual', '패키지 상품 결제', 'other',

@@ -7,7 +7,6 @@ import { Keyboard, Linking, Pressable, ScrollView, Text, View } from 'react-nati
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { NavBar } from '@/components/NavBar';
 import { ParsingState } from '@/components/ParsingState';
@@ -15,11 +14,13 @@ import { PassSheet } from '@/components/PassSheets';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
+import { useScheduleItems } from '@/hooks/useBooking';
 import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
 import { draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
 import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
 import { formatForeign } from '@/lib/money';
+import { schedulesForParse } from '@/lib/ocr';
 import { autoSelectPayer } from '@/lib/pool';
 import { uuidV4 } from '@/lib/uuid';
 import { api } from '@/services/api';
@@ -54,14 +55,15 @@ export default function NewExpense() {
   // method 없이 열리면 방법 선택 화면을 먼저 보여준다.
   const [picked, setPicked] = useState<InputMethod | undefined>(undefined);
   const method = params.method ?? picked;
-  const { session, profile, refreshProfile } = useAuth();
+  const { session, profile } = useAuth();
   const { data: room } = useRoom(roomId);
   const { data: members } = useRoomMembers(roomId);
+  // 영수증 인식에 일정 이름을 같이 보내 AI가 같은 가게 일정을 고른다(노션 45번 '✦ 추천', 추가 호출 없음).
+  const { data: scheduleItems = [] } = useScheduleItems(roomId);
   const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
 
   const [expenseId] = useState(uuidV4);
   const [phase, setPhase] = useState<Phase>({ kind: 'input' });
-  const [noticeDone, setNoticeDone] = useState(false);
   // 업로드가 끝난 사진은 다시 시도할 때 재사용한다.
   const [photo, setPhoto] = useState<{ local: string; storagePath: string | null } | null>(null);
   const [text, setText] = useState('');
@@ -127,7 +129,13 @@ export default function NewExpense() {
     let result: ParseResult;
     try {
       result = await api.parseExpense(
-        { roomId, baseCurrency: room.base_currency, roomStartDate: room.start_date ?? undefined, ...req },
+        {
+          roomId,
+          baseCurrency: room.base_currency,
+          roomStartDate: room.start_date ?? undefined,
+          schedules: schedulesForParse(scheduleItems, room.start_date ?? null),
+          ...req,
+        },
         controller.signal,
       );
     } catch (err) {
@@ -216,13 +224,6 @@ export default function NewExpense() {
     return <ManualRedirect onReady={manual} />;
   }
 
-  const needNotice = !profile?.ai_notice_ack_at && !noticeDone;
-  const ackNotice = async () => {
-    setNoticeDone(true);
-    await api.ackAiNotice().catch(() => undefined); // 실패해도 다음에 다시 묻는 것뿐이다
-    await refreshProfile().catch(() => undefined);
-  };
-
   // 방법 선택 화면에서 고른 경우에만 뒤로가기가 방법 선택으로 돌아간다.
   const backToPicker = picked
     ? () => {
@@ -234,13 +235,7 @@ export default function NewExpense() {
   return (
     <View className="flex-1 bg-white" style={{ paddingTop: topInset }}>
       {/* 모달 화면이라 SafeAreaView(네이티브)가 위 여백을 0으로 재서 뒤로·제목이 상태바에 겹쳤다(2026-11-25 실기기). 앱 전체 기준 insets로 띄운다. */}
-      <BottomSheet visible={needNotice} onClose={() => router.back()} title="사진·텍스트가 인식을 위해 Anthropic(미국)으로 전송돼요" subtitle="인식에만 쓰고, 원하지 않으면 직접 입력할 수 있어요.">
-        <View className="gap-2.5">
-          <PrimaryButton title="확인" onPress={() => void ackNotice()} />
-          <PrimaryButton title="직접 입력할게요" variant="muted" onPress={manual} />
-        </View>
-      </BottomSheet>
-
+      {/* 국외 이전(Anthropic) 고지는 가입 동의 화면에 있어 첫 안내 팝업은 뺐다(앱 검토 5번). */}
       <NavBar close={!picked} onBack={backToPicker} />
 
       {phase.kind === 'parsing' && (
@@ -336,11 +331,12 @@ function Title({ title, sub }: { title: string; sub: string }) {
   );
 }
 
-// 11-18 시안: 세 칸 배경은 회색(app)으로 통일하고 아이콘 색만 다르다(문자 민트 / 음성 앰버 / 직접 스카이). 라벨은 두 줄.
+// 11-18 시안: 세 칸 배경은 회색(app)으로 통일하고 아이콘 색만 다르다(문자 민트 / 음성 앰버 / 직접 스카이).
+// 앱 검토 7번: 아이콘 20 + 글자 15/600 가로 한 줄, 높이 56·radius 16·#F8F9FB(app), 같은 너비·간격 10.
 const SUB_METHODS: { method: InputMethod; label: string; a11y: string; icon: typeof Camera; iconColor: string }[] = [
-  { method: 'text', label: '결제 문자\n붙여넣기', a11y: '결제 문자 붙여넣기로 지출 기록', icon: MessageText, iconColor: colors.success.DEFAULT },
-  { method: 'voice', label: '음성으로\n기록', a11y: '음성으로 지출 기록', icon: Microphone, iconColor: colors.warning.DEFAULT },
-  { method: 'manual', label: '직접\n기록', a11y: '직접 기록으로 지출 기록', icon: EditPencil, iconColor: colors.primary.text },
+  { method: 'text', label: '결제 문자', a11y: '결제 문자 붙여넣기로 지출 기록', icon: MessageText, iconColor: colors.success.DEFAULT },
+  { method: 'voice', label: '음성 기록', a11y: '음성으로 지출 기록', icon: Microphone, iconColor: colors.warning.DEFAULT },
+  { method: 'manual', label: '직접 기록', a11y: '직접 기록으로 지출 기록', icon: EditPencil, iconColor: colors.primary.text },
 ];
 
 // pass: 여행 패스 이용 중인지. 불러오는 중이면 undefined.
@@ -396,7 +392,6 @@ function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: Pi
             </View>
             <View className="flex-1">
               <Text className="font-semibold text-lg text-primary-on">영수증 촬영</Text>
-              <Text className="mt-[3px] text-sm text-primary-on">품목과 금액을 자동으로 인식해요</Text>
             </View>
             <Icon as={NavArrowRight} size={22} color={colors.primary.on} />
           </Pressable>
@@ -408,10 +403,10 @@ function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: Pi
                 accessibilityRole="button"
                 accessibilityLabel={m.a11y}
                 onPress={() => select(m.method)}
-                className="flex-1 items-center gap-2.5 rounded-card bg-app px-3 py-4 active:bg-muted"
+                className="h-14 flex-1 flex-row items-center justify-center gap-1.5 rounded-box bg-app px-2 active:bg-muted"
               >
-                <Icon as={m.icon} size={24} color={m.iconColor} />
-                <Text style={{ lineHeight: 21 }} className="text-center font-semibold text-15 text-ink">
+                <Icon as={m.icon} size={20} color={m.iconColor} />
+                <Text numberOfLines={1} className="font-semibold text-15 text-ink">
                   {m.label}
                 </Text>
               </Pressable>

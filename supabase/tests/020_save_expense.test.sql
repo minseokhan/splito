@@ -13,6 +13,9 @@ insert into auth.users (id, raw_user_meta_data) values
 -- 2025-10-17(금)·10-20(월) 고시, 10-18·19는 주말
 insert into public.fx_rates (base_date, currency, rate) values
   ('2025-10-17', 'JPY', 9.123456), ('2025-10-20', 'JPY', 9.2), ('2025-10-20', 'USD', 1328.5), ('2025-10-01', 'EUR', 1500);
+-- 거슬러 찾기는 사이 날짜가 '고시 없음'으로 확인돼야 한다(fx-rate가 기록, 270 테스트). 10-17·10-20 외엔 고시 없음.
+insert into public.fx_no_rate_days (base_date)
+  select d::date from generate_series('2025-10-02'::date, '2025-10-19'::date, interval '1 day') d where d::date <> '2025-10-17';
 
 -- 기본 payload: 결제자 A, 대상 A·B, 품목은 금액 배열 순서대로 position 0..
 create function pg_temp.pl(p_currency text, p_date text, p_amounts numeric[], p_extra jsonb default '{}') returns jsonb
@@ -57,7 +60,7 @@ select set_config('t.mg', (select id::text from public.room_members where room_i
 select ok(not has_function_privilege('anon', 'public.save_expense(jsonb,integer)', 'execute'), 'anon save_expense 실행 불가');
 select ok(not has_function_privilege('anon', 'public.delete_expense(uuid,integer)', 'execute'), 'anon delete_expense 실행 불가');
 select ok(not has_function_privilege('anon', 'public.reconfirm_pending_fx(uuid)', 'execute'), 'anon reconfirm_pending_fx 실행 불가');
-select ok(not has_function_privilege('authenticated', 'public._lookup_fx(text,date)', 'execute'), '내부 헬퍼 _lookup_fx 실행 불가');
+select ok(not has_function_privilege('authenticated', 'public._lookup_fx(text,date,timestamptz)', 'execute'), '내부 헬퍼 _lookup_fx 실행 불가');
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated"}', true);

@@ -19,6 +19,8 @@ export type ParseResult = {
   category: string | null;
   // 이미지일 때만 온다. 서버가 구 버전이면 없을 수 있어 optional.
   photo_kind?: 'receipt' | 'capture' | null;
+  // 일정 이름을 보냈을 때 AI가 같은 가게로 본 일정 이름(노션 45번 '✦ 추천'). 구 서버면 없다.
+  schedule_hint?: string | null;
   items: { name_original: string; name_ko: string; quantity: number; amount: number; confidence: 'high' | 'low' }[];
   confidence: 'high' | 'low';
 };
@@ -315,16 +317,32 @@ export function defaultScheduleId(a: {
   return a.dayItems.reduce((best, x) => (dist(x.startTime) < dist(best.startTime) ? x : best)).id;
 }
 
-// ponytail: 키워드 몇 개로 맞추는 단순 규칙. 오탐이 문제되면 일정에 카테고리 컬럼을 두고 그걸 비교한다.
+// ponytail: 키워드 몇 개로 맞추는 단순 규칙(노션 40번 표 = 프로토타입 REC_KW). 오탐이 문제되면 일정에 카테고리 컬럼을 두고 그걸 비교한다.
 const SCHEDULE_KEYWORDS: Partial<Record<string, RegExp>> = {
-  food: /먹방|맛집|식사|식당|조식|중식|석식|점심|저녁|아침|카페|라멘|스시|이자카야|디저트/,
-  shopping: /쇼핑|시장|아울렛|면세|마트|백화점|돈키호테/,
-  sightseeing: /관광|입장|투어|공원|박물관|미술관|성\b|성$|신사|절|사원|전망|USJ|유니버설|테마파크/,
-  lodging: /호텔|숙소|체크인|체크아웃|료칸|리조트/,
-  transport: /공항|이동|기차|열차|버스|택시|지하철|항공|출국|입국|페리/,
+  food: /식|저녁|점심|아침|먹|라멘|맛집|카페|디저트|타코|야키|뷔페/,
+  transport: /이동|공항|버스|기차|지하철|택시|→|항공|역|패스포트/,
+  shopping: /아울렛|쇼핑|자유시간|시장|백화점|돈키호테|면세|거리/,
+  sightseeing: /입장|투어|스튜디오|공원|성|데라|절|체험|박물관|전망|신사|사원|패스|USJ/,
+  lodging: /호텔|숙소|체크인|체크아웃|료칸|숙박/,
 };
 
 // 카테고리↔일정 이름이 맞으면 '✦ 추천' 라벨(자동 선택은 하지 않는다).
 export function scheduleMatchesCategory(category: string, title: string): boolean {
   return !!SCHEDULE_KEYWORDS[category]?.test(title);
+}
+
+// 지출-일정 자동 연결(노션 45번). matches = 가게 이름 규칙 비교 또는 AI가 고른 일정 이름.
+// 결제일 일정 → 새벽(4시 전) 결제면 전날 일정도 → 그중 아직 지출이 안 붙은 일정 우선.
+// 날짜를 못 읽은 영수증은 draftFromParse가 결제일을 기록일로 채워 두므로 여기서 따로 다루지 않는다.
+export function pickScheduleByName(a: {
+  items: { id: string; dayIndex: number; title: string }[];
+  dayIndex: number;
+  paidTime: string | null;
+  linkedIds: ReadonlySet<string>;
+  matches: (title: string) => boolean;
+}): string | null {
+  const early = !!a.paidTime && Number(a.paidTime.slice(0, 2)) < 4;
+  const days = early ? [a.dayIndex, a.dayIndex - 1] : [a.dayIndex];
+  const cands = days.flatMap((d) => a.items.filter((x) => x.dayIndex === d && a.matches(x.title)));
+  return (cands.find((x) => !a.linkedIds.has(x.id)) ?? cands[0])?.id ?? null;
 }

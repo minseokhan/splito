@@ -33,7 +33,6 @@ type Props = {
   shareLabel?: string; // "엄마에게 알리기" — 게스트를 대신하는 카드에만
   onShare?: () => void;
   onCopy: () => void;
-  onRequestAccount: () => void;
   onPrimary: () => void; // 보냈어요 / 받았어요
   onReject: () => void; // 못 받았어요
   onCancel: () => void; // 보낸 기록 취소
@@ -52,7 +51,7 @@ function PartyAvatar({ party }: { party: Party }) {
 }
 
 // 정산 카드 한 장. 보낼 돈이면 계좌와 '보냈어요', 받을 돈이면 안내와 '받았어요'.
-export function TransferCard({ item, from, to, account: a, busy, shareLabel, onShare, onCopy, onRequestAccount, onPrimary, onReject, onCancel }: Props) {
+export function TransferCard({ item, from, to, account: a, busy, shareLabel, onShare, onCopy, onPrimary, onReject, onCancel }: Props) {
   const badge = BADGE[`${item.dir}-${item.state}` as keyof typeof BADGE] ?? BADGE['send-need'];
   const send = item.dir === 'send';
   const raw = send ? a?.accountNumber : null;
@@ -78,36 +77,32 @@ export function TransferCard({ item, from, to, account: a, busy, shareLabel, onS
 
       {item.rejected && <Text className="text-13 text-danger">받지 못했다고 표시했어요</Text>}
 
-      {send && item.state !== 'done' && a && (
+      {send && item.state !== 'done' && a?.registered && (
         <View className="flex-row items-center gap-2.5 rounded-box bg-app px-3.5 py-3">
           <Icon as={Bank} size={20} color={colors.primary.text} />
-          {a.registered ? (
-            <>
-              <Text style={{ fontVariant: ['tabular-nums'] }} className="flex-1 text-sm text-ink">
-                <Text className="font-semibold">{a.bankName}</Text> {raw ?? a.accountMasked}
-                {'\n'}
-                <Text className="text-ink-400">예금주 {a.holderName}</Text>
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${to.name}님 송금 정보 복사`}
-                disabled={!raw}
-                onPress={onCopy}
-                hitSlop={8}
-                className={`flex-row items-center gap-1 px-2 py-1.5 ${raw ? '' : 'opacity-40'}`}
-              >
-                <Icon as={Copy} size={16} color={colors.primary.text} />
-                <Text className="font-semibold text-13 text-primary-text">복사</Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <Text className="flex-1 text-sm text-ink-500">아직 계좌를 등록하지 않았어요</Text>
-              <Pressable accessibilityRole="button" onPress={onRequestAccount} hitSlop={8} className="px-2 py-1.5">
-                <Text className="font-semibold text-13 text-primary-text">계좌 요청하기</Text>
-              </Pressable>
-            </>
-          )}
+          <Text style={{ fontVariant: ['tabular-nums'] }} className="flex-1 text-sm text-ink">
+            <Text className="font-semibold">{a.bankName}</Text> {raw ?? a.accountMasked}
+            {'\n'}
+            <Text className="text-ink-400">예금주 {a.holderName}</Text>
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${to.name}님 송금 정보 복사`}
+            disabled={!raw}
+            onPress={onCopy}
+            hitSlop={8}
+            className={`flex-row items-center gap-1 px-2 py-1.5 ${raw ? '' : 'opacity-40'}`}
+          >
+            <Icon as={Copy} size={16} color={colors.primary.text} />
+            <Text className="font-semibold text-13 text-primary-text">복사</Text>
+          </Pressable>
+        </View>
+      )}
+      {/* 받을 사람 계좌 없음(노션 43번): 안내만. 요청 버튼·[복사] 없음, [보냈어요]는 그대로. */}
+      {send && item.state !== 'done' && a && !a.registered && (
+        <View className="flex-row items-center gap-2.5 rounded-box bg-app p-3.5">
+          <Icon as={Bank} size={20} color={colors.ink[300]} />
+          <Text className="flex-1 text-sm text-ink-400">등록된 계좌가 없어요</Text>
         </View>
       )}
 

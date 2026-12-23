@@ -71,6 +71,14 @@ describe('mergeActivity', () => {
     expect(s[1].data[1]).toBe(events[0]);
   });
 
+  it('같은 날은 결제 시각과 상관없이 나중에 올린 지출·이벤트가 위(앱 검토 11번)', () => {
+    const t = (id: string, paidLocalTime: string | null, createdAt: string) => ({ id, paidLocalDate: '2026-10-21', paidLocalTime, createdAt });
+    const expenses = [t('early', '09:00:00', '2026-10-21T10:00:00Z'), t('late', '18:30:00', '2026-10-21T01:00:00Z'), t('none', null, '2026-10-21T12:00:00Z')];
+    const events = [ev({ id: 'e1', createdAt: '2026-10-21T03:00:00Z' })]; // KST 12:00
+    const s = mergeActivity(expenses, events, '2026-10-20');
+    expect(s[0].data.map((r) => r.id)).toEqual(['none', 'early', 'e1', 'late']);
+  });
+
   it('시작일 전 이벤트는 "여행 전"으로 간다', () => {
     const s = mergeActivity([], [ev({ createdAt: '2026-10-18T00:00:00Z' })], '2026-10-20');
     expect(s.map((v) => v.title)).toEqual(['여행 전']);

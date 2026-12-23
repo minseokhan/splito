@@ -5,7 +5,6 @@ import {
   Coins,
   DataTransferBoth,
   EditPencil,
-  MoreHoriz,
   NavArrowDown,
   NavArrowLeft,
   NavArrowRight,
@@ -21,7 +20,7 @@ import {
 import { Fragment, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Dimensions, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { SvgProps } from 'react-native-svg';
+import Svg, { Circle, Path, type SvgProps } from 'react-native-svg';
 
 import { ActivityRow } from '@/components/ActivityRow';
 import { ScheduleSection, type ScheduleRow, type SpotCardState } from '@/components/ScheduleSection';
@@ -29,7 +28,8 @@ import { SpotSettleSheet } from '@/components/SpotSettleSheet';
 import { ScheduleSheet, draftOf, type ScheduleDraft } from '@/components/ScheduleSheet';
 import { Avatar } from '@/components/Avatar';
 import { AvatarStack } from '@/components/AvatarStack';
-import { ExpenseCard } from '@/components/ExpenseCard';
+import { afterSheet } from '@/components/BottomSheet';
+import { ExpenseCard, type ExpenseSpotBadge } from '@/components/ExpenseCard';
 import { FlightIcon } from '@/components/FlightIcon';
 import { Icon } from '@/components/Icon';
 import { InviteSheet } from '@/components/InviteSheet';
@@ -39,7 +39,9 @@ import { formatKrw } from '@/components/Money';
 import { NavBar } from '@/components/NavBar';
 import { CATEGORY_ICON } from '@/components/categoryIcon';
 import { useToast } from '@/components/Toast';
+import { ScheduleDetailSheet } from '@/components/trip/ScheduleDetailSheet';
 import { ScheduleEmpty } from '@/components/trip/ScheduleEmpty';
+import { useScheduleTip } from '@/components/trip/ScheduleTip';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useDeleteScheduleItem,
@@ -58,8 +60,8 @@ import { eventText, mergeActivity } from '@/lib/activity';
 import { CATEGORIES, categoryLabel, type CategoryCode } from '@/lib/category';
 import { currencyFlag } from '@/lib/flag';
 import { formatForeign } from '@/lib/money';
-import { buildScheduleDays, type ScheduleItem } from '@/lib/schedule';
-import { qrProgress, spotStatusText, spotTotals } from '@/lib/spotSettle';
+import { buildScheduleDays, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
+import { spotBadgeText, spotProgress, spotStage, spotStatusText, spotTotals, type SpotStage } from '@/lib/spotSettle';
 import { buildTripDays, dateTab, filterByCategory } from '@/lib/tripDays';
 import type { FeedRow } from '@/services/api';
 import type { RoomMember } from '@/types/domain';
@@ -145,7 +147,13 @@ export default function RoomHome() {
         paidLocalTime: r.paidLocalTime,
         createdAt: r.createdAt,
         krwAmount: r.krwAmount,
-        title: r.merchant ?? '지출',
+        // 같은 가게로 연결된 지출은 일정 이름과 겹치므로 품목 요약(노션 45번)
+        title: scheduleExpenseTitle(
+          r.merchant,
+          scheduleItems.find((x) => x.id === r.scheduleId)?.title ?? '',
+          r.itemNames,
+          r.category,
+        ),
         who: `${name(r)} 결제${prepay ? ' · 하나투어' : ''}`,
         category: r.category,
         // 외화 크게 + 원화 작게 / 원화 결제는 원화만(노션 11번)
@@ -155,8 +163,8 @@ export default function RoomHome() {
       };
     });
     // feed.data만 보면 되지만 lint 규칙이 feed 전체를 요구한다.
-  }, [feed, members]);
-  // ── 이 자리 정산: 일정 카드의 칩·상태 줄 + 바텀시트(명세 §1~§3)
+  }, [feed, members, scheduleItems]);
+  // ── 이 자리 정산: 일정 상세 시트 하단 버튼 → 바텀시트. 패키지·자유여행 모두(노션 41번)
   const [openSpotId, setOpenSpotId] = useState<string | null>(null);
   // 시트가 열려 있는 동안에는 짧게 다시 묻는다 — QR 참여는 앱 밖(웹)에서 일어난다.
   const { data: spots = [] } = useRoomSpotSettles(roomId, openSpotId !== null);
@@ -168,21 +176,30 @@ export default function RoomHome() {
     if (known) return setOpenSpotId(known.id);
     openSpot.mutate(scheduleId, { onSuccess: (x) => setOpenSpotId(x.id), onError: (e) => toast((e as { message?: string }).message ?? '잠시 후 다시 시도해 주세요') });
   };
-  // 보낸 정산만 카드에 상태 줄로 그린다. 문구·완료 판정은 여기서 만든다(컴포넌트는 표시만).
-  const spotCards = useMemo(() => {
-    const out = new Map<string, SpotCardState>();
+  // 정산 단계별 표시(노션 41번 ④). 문구·단계 판정은 여기서 만든다(컴포넌트는 표시만).
+  //   일정표 노란 요약 줄 = 진행 중만 / 지출 내역 배지 = 진행 중 노랑, 완료 민트 / 일정 상세 버튼 = 단계별 문구.
+  const spotView = useMemo(() => {
+    const cards = new Map<string, SpotCardState>();
+    const badges = new Map<string, ExpenseSpotBadge>();
+    const stages = new Map<string, { stage: SpotStage; progress: string }>();
     for (const x of spots) {
-      if (!x.sentAt) continue;
+      const { due, done } = spotProgress(x.participants, x.payerMemberId);
+      const stage = spotStage({ sent: !!x.sentAt, due, done });
+      stages.set(x.scheduleId, { stage, progress: `송금 ${done}/${due}` });
+      if (stage === 'draft') continue;
       const picked = x.expenses.filter((e) => e.selected);
-      const { share } = spotTotals(picked, x.participants.length);
-      const { due, done } = qrProgress(x.participants, x.payerMemberId);
-      out.set(x.scheduleId, {
-        text: spotStatusText({ expenseCount: picked.length, people: x.participants.length, share, due, done }),
-        done: due === 0 || done === due,
-      });
+      const people = x.participants.length;
+      if (stage === 'progress') {
+        const { share } = spotTotals(picked, people);
+        cards.set(x.scheduleId, { text: spotStatusText({ expenseCount: picked.length, people, share, due, done }) });
+      }
+      const myShare = x.participants.find((p) => p.memberId === myMemberId)?.share ?? null;
+      const badge: ExpenseSpotBadge =
+        stage === 'done' ? { text: '정산 완료', done: true } : { text: spotBadgeText({ people, myShare, due, done }), done: false };
+      for (const e of picked) badges.set(e.id, badge);
     }
-    return out;
-  }, [spots]);
+    return { cards, badges, stages };
+  }, [spots, myMemberId]);
   const openSpotData = spots.find((x) => x.id === openSpotId) ?? null;
 
   const scheduleDays = useMemo(
@@ -196,6 +213,15 @@ export default function RoomHome() {
       }),
     [scheduleItems, scheduleRows, hiddenIds, room?.startDate, room?.endDate],
   );
+  // 일정 상세 시트(노션 42번 ①). 행을 누르면 열린다.
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detailDay = scheduleDays.find((d) => d.cards.some((c) => c.item.id === detailId));
+  const detail = detailDay ? { card: detailDay.cards.find((c) => c.item.id === detailId)!, dayLabel: detailDay.header } : null;
+  // 첫 사용 툴팁: 지출이 있는 첫 일정 아래에 한 번만(노션 42번 ③).
+  const tip = useScheduleTip();
+  const tipScheduleId = tip.seen
+    ? null
+    : (scheduleDays.flatMap((d) => d.cards).find((c) => c.expenses.length > 0)?.item.id ?? null);
   // 시트의 날짜 칩·날짜 표시. 여행 전에는 일정을 둘 수 없다.
   const sheetDays = useMemo(
     () => scheduleDays.filter((d) => d.dayIndex > 0).map((d) => ({ dayIndex: d.dayIndex, label: d.header })),
@@ -251,11 +277,11 @@ export default function RoomHome() {
     estAmount: 0,
   });
 
-  // 상단 바 60(좌우 4): 뒤로 28 + [아이콘 박스 40 + 제목 17/600 · 기간 13] + 검색·더보기(각 40 원).
+  // 상단 바 60(왼 4 · 오른 11 — 설정 아이콘 끝이 본문 여백 20과 맞는다, 노션 40번): 뒤로 28 + [아이콘 박스 40 + 제목 17/600 · 기간 13] + 검색·더보기(각 40 원).
   const period = roomPeriod(room);
   const topBar = (
     <View
-      className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-3"
+      className="h-[60px] flex-row items-center gap-0.5 bg-white pl-1 pr-[11px]"
       style={{ zIndex: 1 }}
     >
       <Pressable
@@ -294,7 +320,7 @@ export default function RoomHome() {
         onPress={() => go('/rooms/[roomId]/edit')}
         className="h-10 w-10 items-center justify-center rounded-full"
       >
-        <Icon as={MoreHoriz} size={24} color={colors.ink.DEFAULT} />
+        <GearIcon />
       </Pressable>
     </View>
   );
@@ -443,7 +469,7 @@ export default function RoomHome() {
     </View>
   );
 
-  // 지출 내역(노션 13번): 날짜마다 흰 묶음 카드(위아래 6), 제목·합계는 카드 위 8, 행 구분선 없이 4 간격. 날짜 사이 6 + 위 6.
+  // 지출 내역(노션 13번): 날짜마다 흰 묶음 카드(위아래 8, 일정표 그 외 지출과 같다 — 앱 검토 10a), 제목·합계는 카드 위 8, 행 구분선 없이 2 간격. 날짜 사이 6 + 위 6.
   const expenseList =
     visibleSections.length === 0 ? (
       feed.isLoading ? null : (
@@ -475,7 +501,7 @@ export default function RoomHome() {
                   </Text>
                 )}
               </View>
-              <View className="gap-1 overflow-hidden rounded-box border border-card-line bg-white py-1.5">
+              <View className="gap-0.5 overflow-hidden rounded-box border border-card-line bg-white py-2">
                 {section.data.map((item) => (
                   <Fragment key={item.id}>
                     {'kind' in item ? (
@@ -495,6 +521,7 @@ export default function RoomHome() {
                           item.payerKind === 'pool' ? '공금' : (members.find((m) => m.id === item.payerMemberId)?.name ?? '참여자')
                         }
                         recorderName={userName.get(item.createdBy ?? '') ?? '탈퇴한 사용자'}
+                        spot={spotView.badges.get(item.id)}
                         onPress={() =>
                           router.push({ pathname: '/rooms/[roomId]/expenses/[expenseId]', params: { roomId, expenseId: item.id } })
                         }
@@ -521,8 +548,18 @@ export default function RoomHome() {
     <ScheduleSection
       days={activeTab === 'all' ? scheduleDays : scheduleDays.filter((d) => d.key === activeTab)}
       pkg={pkg}
+      onOpenSchedule={(item) => {
+        tip.dismiss();
+        setDetailId(item.id);
+      }}
       onMore={(item, pageY) => setMoreAt({ item, top: pageY + 14 })}
       onAddSchedule={(dayIndex) => setDraft(newDraft(dayIndex))}
+      // 일정이 하나도 없으면 맨 위 버튼 하나(앱 검토 12번 ②). 날짜는 고른 날짜 탭, '전체'·'여행 전'이면 1일차.
+      onAddFirst={
+        scheduleItems.length === 0
+          ? () => setDraft(newDraft(scheduleDays.find((d) => d.key === activeTab)?.dayIndex || 1))
+          : undefined
+      }
       onSkip={(scheduleId) => setHidden.mutate({ scheduleId, hidden: true })}
       onUnhide={(dayIndex) =>
         scheduleItems
@@ -532,8 +569,10 @@ export default function RoomHome() {
       onOpenExpense={(expenseId) =>
         router.push({ pathname: '/rooms/[roomId]/expenses/[expenseId]', params: { roomId, expenseId } })
       }
-      spots={spotCards}
+      spots={spotView.cards}
       onSpot={openSpotSettle}
+      tipScheduleId={tipScheduleId}
+      onCloseTip={tip.dismiss}
     />
   );
 
@@ -599,6 +638,24 @@ export default function RoomHome() {
         }
       />
       <InviteSheet roomId={roomId} visible={inviteOpen} onClose={() => setInviteOpen(false)} />
+      <ScheduleDetailSheet
+        card={detail?.card ?? null}
+        dayLabel={detail?.dayLabel ?? ''}
+        pkg={pkg}
+        spot={(detailId && spotView.stages.get(detailId)) || { stage: 'draft', progress: '' }}
+        onClose={() => setDetailId(null)}
+        onSpot={() => {
+          const id = detailId;
+          setDetailId(null);
+          // 시트 두 장을 연달아 띄우면 iOS가 뒤의 것을 무시한다. 앞 시트가 내려간 뒤에 연다.
+          if (id) afterSheet(() => openSpotSettle(id));
+        }}
+        onAddExpense={() => {
+          const id = detailId;
+          setDetailId(null);
+          if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id } });
+        }}
+      />
 
       {openSpotData && (
         <SpotSettleSheet
@@ -612,7 +669,7 @@ export default function RoomHome() {
             sendSpot.mutate(
               { spotId: openSpotData.id, expenseIds, memberIds },
               {
-                onSuccess: () => toast('함께한 사람에게 정산 요청을 보냈어요'),
+                onSuccess: () => toast('함께한 사람에게 송금 요청을 보냈어요'),
                 onError: (e) => toast((e as { message?: string }).message ?? '잠시 후 다시 시도해 주세요'),
               },
             )
@@ -675,6 +732,16 @@ export default function RoomHome() {
         onClose={() => setMoreAt(null)}
       />
     </View>
+  );
+}
+
+// 둥근 톱니바퀴(노션 40번): 옆 검색 돋보기와 같은 22px · 선 1.5(24 기준) · 둥근 끝. 시안 SVG 그대로.
+function GearIcon() {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.ink.DEFAULT} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+      <Circle cx={12} cy={12} r={3} />
+    </Svg>
   );
 }
 

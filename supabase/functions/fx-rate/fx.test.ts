@@ -7,9 +7,11 @@ const DAY: KeximRow[] = [row('USD', '1,328.5'), row('JPY(100)', '912.34'), row('
 // 날짜 → API 응답. 없는 날짜는 빈 배열(휴일·고시 전), null이면 네트워크 실패.
 function fakeDeps(now: string, api: Record<string, KeximRow[] | null>, cache = new Map<string, Map<string, number>>()) {
   const fetched: string[] = [];
+  const noRate: string[] = [];
   return {
     fetched,
     cache,
+    noRate,
     deps: {
       now: new Date(now),
       readCache: (d: string) => Promise.resolve(cache.get(d) ?? null),
@@ -19,6 +21,10 @@ function fakeDeps(now: string, api: Record<string, KeximRow[] | null>, cache = n
       },
       writeCache: (d: string, m: Map<string, number>) => {
         cache.set(d, m);
+        return Promise.resolve();
+      },
+      markNoRate: (d: string) => {
+        noRate.push(d);
         return Promise.resolve();
       },
     },
@@ -97,4 +103,14 @@ Deno.test('같은 날 두 번째 요청은 캐시로 fetch 0회', async () => {
   f.fetched.length = 0;
   assertEquals(await resolveRate(f.deps, '2026-10-29', 'JPY'), { base_date: '2026-10-29', rate: 9.1234, source: 'kexim' });
   assertEquals(f.fetched, []);
+});
+
+Deno.test('지난 날짜의 빈 응답은 고시 없음으로 기록, 오늘(고시 전일 수 있음)은 기록 안 함', async () => {
+  const f = fakeDeps(NOW, { '2026-10-23': DAY });
+  await resolveRate(f.deps, '2026-10-26', 'USD');
+  assertEquals(f.noRate, ['2026-10-26', '2026-10-25', '2026-10-24']);
+
+  const t = fakeDeps(NOW, { '2026-10-29': DAY }); // NOW = 10-30, 오늘 고시 전
+  assertEquals(await resolveRate(t.deps, '2026-10-30', 'USD'), { base_date: '2026-10-29', rate: 1328.5, source: 'kexim' });
+  assertEquals(t.noRate, []);
 });

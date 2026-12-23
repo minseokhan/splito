@@ -1,7 +1,9 @@
 import {
   buildSpotUrl,
   nextExpenseSelection,
-  qrProgress,
+  spotBadgeText,
+  spotProgress,
+  spotStage,
   spotStatusText,
   spotTotals,
   type SpotExpense,
@@ -95,20 +97,41 @@ describe('nextExpenseSelection — 지출 체크 규칙', () => {
   });
 });
 
-describe('qrProgress — 송금 done/대상', () => {
-  const people = [p('m-minji', false), p('m-jihun', false), p('m-sky', true, true), p('m-park', true)];
+describe('spotProgress — 송금 done/대상 (노션 41번 ②: 함께한 사람 모두 바로 송금)', () => {
+  const people = [p('m-minji', false, true), p('m-jihun', false), p('m-sky', true, true), p('m-park', true)];
 
-  it('QR 참여자 중 결제자가 아닌 사람이 대상, 확인된 수가 done', () => {
-    expect(qrProgress(people, 'm-jihun')).toEqual({ due: 2, done: 1 });
+  it('결제자를 뺀 함께한 사람 모두(동행 + QR)가 대상, 확인된 수가 done', () => {
+    expect(spotProgress(people, 'm-jihun')).toEqual({ due: 3, done: 2 });
   });
 
-  it('QR 참여자가 없으면 0/0', () => {
-    expect(qrProgress(people.slice(0, 2), 'm-jihun')).toEqual({ due: 0, done: 0 });
+  it('동행만 있어도 대상이 된다', () => {
+    expect(spotProgress(people.slice(0, 2), 'm-jihun')).toEqual({ due: 1, done: 1 });
   });
 
   // '송금했어요'만 누른 상태는 아직 done이 아니다 — 확정 기준은 결제자의 확인이다(PRD §7.2와 같은 규칙).
   it('확인 전이면 done이 아니다', () => {
-    expect(qrProgress([p('m-sky', true)], 'm-jihun')).toEqual({ due: 1, done: 0 });
+    expect(spotProgress([p('m-sky', true)], 'm-jihun')).toEqual({ due: 1, done: 0 });
+  });
+});
+
+describe('spotStage — 일정 상세 버튼·상태 줄·배지 단계', () => {
+  it('보내기 전이면 draft', () => {
+    expect(spotStage({ sent: false, due: 2, done: 0 })).toBe('draft');
+  });
+  it('보냈고 못 받은 사람이 있으면 progress', () => {
+    expect(spotStage({ sent: true, due: 2, done: 1 })).toBe('progress');
+  });
+  it('모두 받으면 done', () => {
+    expect(spotStage({ sent: true, due: 2, done: 2 })).toBe('done');
+  });
+});
+
+describe('spotBadgeText — 지출 내역 노란 배지', () => {
+  it('인원·내 몫·송금 진행', () => {
+    expect(spotBadgeText({ people: 3, myShare: 30000, due: 2, done: 1 })).toBe('이 자리 정산 · 3명 · 내 몫 30,000원 · 송금 1/2');
+  });
+  it('내가 함께하지 않았으면 내 몫을 뺀다', () => {
+    expect(spotBadgeText({ people: 3, myShare: null, due: 2, done: 0 })).toBe('이 자리 정산 · 3명 · 송금 0/2');
   });
 });
 
@@ -121,13 +144,13 @@ describe('buildSpotUrl', () => {
 });
 
 describe('spotStatusText — 일정 카드 상태 줄', () => {
-  it('QR 대상이 있으면 송금 진행을 붙인다', () => {
+  it('송금 대상이 있으면 송금 진행을 붙인다', () => {
     expect(spotStatusText({ expenseCount: 1, people: 4, share: 20250, due: 2, done: 0 })).toBe(
       '이 자리 정산 · 지출 1건 · 4명 · 1인 20,250원 · 송금 0/2',
     );
   });
 
-  it('QR 대상이 없으면 송금 부분을 뺀다', () => {
+  it('송금 대상이 없으면 송금 부분을 뺀다', () => {
     expect(spotStatusText({ expenseCount: 2, people: 3, share: 10000, due: 0, done: 0 })).toBe(
       '이 자리 정산 · 지출 2건 · 3명 · 1인 10,000원',
     );

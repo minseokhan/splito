@@ -2,6 +2,7 @@ import {
   buildScheduleDays,
   dayIndexOfDate,
   dayKeyOfIndex,
+  scheduleExpenseTitle,
   type ScheduleItem,
 } from './schedule';
 
@@ -87,9 +88,9 @@ describe('buildScheduleDays', () => {
     expect(days.find((d) => d.dayIndex === 1)!.cards.map((c) => c.item.title)).toEqual(['하라주쿠', '신주쿠', '시부야']);
   });
 
-  it('여행 기간만큼 일차 칸을 만든다(일정이 없는 날도)', () => {
+  it('여행 기간만큼 일차 칸을 만들고(일정이 없는 날도), 여행 전은 맨 아래에 둔다', () => {
     const days = buildScheduleDays({ items, expenses: [], hiddenIds: [], startDate: START, endDate: END });
-    expect(days.map((d) => d.dayIndex)).toEqual([0, 1, 2, 3, 4]);
+    expect(days.map((d) => d.dayIndex)).toEqual([1, 2, 3, 4, 0]);
   });
 
   it("날짜 제목은 'N일차 · M.D (요일)', 여행 전은 '여행 전'", () => {
@@ -141,22 +142,34 @@ describe('buildScheduleDays', () => {
     expect(card.sum).toBe(100_000);
   });
 
-  it('일정 안·그 외 지출은 결제 시각 오름차순이다(노션 11번)', () => {
+  it('일정 안·그 외 지출 모두 결제 시각과 상관없이 나중에 올린 지출이 위(앱 검토 11번)', () => {
     const days = buildScheduleDays({
       items,
       expenses: [
-        exp('late', '2025-10-20', 1, 's12', '19:10'),
-        exp('early', '2025-10-20', 1, 's12', '12:05'),
+        exp('in1', '2025-10-20', 1, 's12', '08:00', '2025-10-20T01:00:00Z'),
+        exp('in2', '2025-10-20', 1, 's12', '19:10', '2025-10-20T02:00:00Z'),
+        exp('in3', '2025-10-20', 1, 's12', '12:05', '2025-10-20T03:00:00Z'),
+        exp('x1', '2025-10-20', 1, null, '18:30', '2025-10-20T01:00:00Z'),
         exp('x2', '2025-10-20', 1, null, null, '2025-10-20T09:00:00Z'),
-        exp('x1', '2025-10-20', 1, null, null, '2025-10-20T08:00:00Z'),
       ],
       hiddenIds: [],
       startDate: START,
       endDate: END,
     });
     const day1 = days.find((d) => d.dayIndex === 1)!;
-    expect(day1.cards.find((c) => c.item.id === 's12')!.expenses.map((e) => e.id)).toEqual(['early', 'late']);
-    expect(day1.extra.map((e) => e.id)).toEqual(['x1', 'x2']);
+    expect(day1.cards.find((c) => c.item.id === 's12')!.expenses.map((e) => e.id)).toEqual(['in3', 'in2', 'in1']);
+    expect(day1.extra.map((e) => e.id)).toEqual(['x2', 'x1']);
+  });
+
+  it('여행 전은 결제일 늦은 순', () => {
+    const days = buildScheduleDays({
+      items,
+      expenses: [exp('pre-old', '2025-10-10', 1), exp('pre-new', '2025-10-18', 1)],
+      hiddenIds: [],
+      startDate: START,
+      endDate: END,
+    });
+    expect(days.find((d) => d.dayIndex === 0)!.extra.map((e) => e.id)).toEqual(['pre-new', 'pre-old']);
   });
 
   it('일정에 연결되지 않은 지출은 결제일의 그 외 지출로 간다', () => {
@@ -251,7 +264,7 @@ describe('buildScheduleDays', () => {
       startDate: START,
       endDate: END,
     });
-    expect(days[days.length - 1].dayIndex).toBe(6);
+    expect(days.map((d) => d.dayIndex)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   });
 
   it('기간이 없으면 여행 전 칸만 만든다', () => {
@@ -264,5 +277,31 @@ describe('buildScheduleDays', () => {
     });
     expect(days.map((d) => d.dayIndex)).toEqual([0]);
     expect(days[0].extra.map((e) => e.id)).toEqual(['e8']);
+  });
+});
+
+// 노션 45번: 일정 '이치란 라멘' 아래 지출도 '이치란 라멘'으로 나와 이름이 겹친다 → 품목 요약으로.
+describe('scheduleExpenseTitle — 같은 가게로 연결된 지출은 품목 요약', () => {
+  const items = ['라멘 ×2', '차슈 추가', '생맥주 ×2'];
+
+  it('가게 이름이 일정 이름과 맞으면 첫 품목 + 외 N개', () => {
+    expect(scheduleExpenseTitle('이치란 라멘 도톤보리점', '이치란 라멘', items, 'food')).toBe('라멘 ×2 외 2개');
+  });
+
+  it('품목이 하나면 그 이름만', () => {
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', ['라멘 ×2'], 'food')).toBe('라멘 ×2');
+  });
+
+  it('가게가 다르면 가게 이름 그대로', () => {
+    expect(scheduleExpenseTitle('돈키호테', '이치란 라멘', items, 'food')).toBe('돈키호테');
+  });
+
+  it('품목을 모르면 가게 이름 그대로', () => {
+    expect(scheduleExpenseTitle('이치란', '이치란 라멘', [], 'food')).toBe('이치란');
+  });
+
+  it('가게 이름이 없으면 첫 품목명, 품목도 없으면 카테고리명(앱 검토 4번)', () => {
+    expect(scheduleExpenseTitle(null, '이치란 라멘', items, 'food')).toBe('라멘 ×2');
+    expect(scheduleExpenseTitle('', '이치란 라멘', [], 'food')).toBe('식비');
   });
 });

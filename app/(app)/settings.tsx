@@ -1,6 +1,6 @@
 import * as Application from 'expo-application';
 import { router } from 'expo-router';
-import { Bank, Bell, CheckCircleSolid, Circle, LogOut, Mail, NavArrowRight, Page, ShieldCheck, UserXmark, WarningCircle } from 'iconoir-react-native';
+import { Bank, Bell, CheckCircleSolid, Circle, Coins, CreditCard, LogOut, Mail, NavArrowRight, Page, ShieldCheck, Suitcase, UserXmark, Wallet, WarningCircle } from 'iconoir-react-native';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { useMyRooms } from '@/hooks/useRooms';
 import { toUserError } from '@/lib/errors';
 import { nicknameSchema } from '@/lib/profile';
 import { unsettledLines } from '@/lib/withdraw';
+import { api } from '@/services/api';
 import { deleteAccount, signOut, updateMarketing, updateNickname, updatePushEnabled } from '@/services/auth';
 import { colors } from '@/theme/tokens';
 
@@ -41,13 +42,24 @@ function Row({ icon, label, value, onPress, right, danger }: RowProps) {
   );
 }
 
-// 토글 46×28. 지금은 표시만 한다(마케팅 동의만 바꾸는 서비스 함수가 없음).
-function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+// 알림 설정 카테고리(노션 44번). 서버 _push가 같은 컬럼으로 거른다.
+// 아이콘은 여행 상세와 같은 것(정산 Coins · 공금 Wallet)을 쓴다(앱 검토 이미지 4번).
+const PUSH_CATEGORIES = [
+  { column: 'push_settle', label: '정산', icon: Coins },
+  { column: 'push_expense', label: '지출', icon: CreditCard },
+  { column: 'push_room', label: '여행 방', icon: Suitcase },
+  { column: 'push_budget', label: '예산·공금', icon: Wallet },
+] as const;
+type PushColumn = (typeof PUSH_CATEGORIES)[number]['column'];
+
+// 토글 46×28.
+function Toggle({ on, label, onChange, disabled }: { on: boolean; label: string; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityLabel={label}
-      accessibilityState={{ checked: on }}
+      accessibilityState={{ checked: on, disabled }}
+      disabled={disabled}
       onPress={() => onChange(!on)}
       hitSlop={8}
       // 46×28 트랙 + 22 손잡이(여백 3). 크기는 style로 고정해 레이아웃 계산이 흔들리지 않게 한다.
@@ -59,6 +71,7 @@ function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange:
         justifyContent: 'center',
         alignItems: on ? 'flex-end' : 'flex-start',
         backgroundColor: on ? colors.primary.DEFAULT : colors.line.DEFAULT,
+        opacity: disabled ? 0.4 : 1,
       }}
     >
       <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', boxShadow: '0 1px 3px rgba(19,25,39,.2)' }} />
@@ -90,6 +103,19 @@ export default function Settings() {
       toast(on ? '알림을 켰어요' : '알림을 껐어요');
     } catch (e) {
       setPush(!on);
+      toast(toUserError(e).message);
+    }
+  };
+  // 카테고리 토글. 전체 '알림 받기'가 꺼져 있으면 서버가 어차피 보내지 않으므로 누를 수 없게 둔다.
+  const [cats, setCats] = useState<Partial<Record<PushColumn, boolean>>>({});
+  const catOn = (c: PushColumn) => cats[c] ?? profile?.[c] ?? true;
+  const toggleCat = async (c: PushColumn, on: boolean) => {
+    setCats((s) => ({ ...s, [c]: on }));
+    try {
+      await api.updatePushCategory(c, on);
+      await refreshProfile();
+    } catch (e) {
+      setCats((s) => ({ ...s, [c]: !on }));
       toast(toUserError(e).message);
     }
   };
@@ -176,8 +202,28 @@ export default function Settings() {
           />
           <Row icon={Page} label="이용약관" onPress={() => Linking.openURL(`https://${LINK_DOMAIN}/terms`)} />
           <Row icon={ShieldCheck} label="개인정보 처리방침" onPress={() => Linking.openURL(`https://${LINK_DOMAIN}/privacy`)} />
-          <Row icon={Bell} label="알림 받기" right={<Toggle on={pushOn} label="알림 받기" onChange={(on) => void togglePush(on)} />} />
           <Row icon={Mail} label="마케팅 정보 수신" right={<Toggle on={marketingOn} label="마케팅 정보 수신" onChange={(on) => void toggleMarketing(on)} />} />
+        </View>
+
+        <View className="overflow-hidden rounded-card bg-white py-1">
+          <Row icon={Bell} label="알림 받기" right={<Toggle on={pushOn} label="알림 받기" onChange={(on) => void togglePush(on)} />} />
+          {PUSH_CATEGORIES.map(({ column, label, icon }) => {
+            // 작은 아이콘(18)은 '알림 받기' 벨 아이콘(22, 왼쪽 20)보다 살짝 안쪽(왼쪽 30)에 둔다.
+            // 전체가 꺼졌거나 이 카테고리만 꺼졌으면 그 줄을 흐리게 둔다.
+            const lit = pushOn && catOn(column);
+            return (
+            <View key={column} className="flex-row items-center gap-2 py-3.5 pl-[30px] pr-5">
+              <Icon as={icon} size={18} color={lit ? colors.ink[500] : colors.ink[300]} />
+              <Text className={`flex-1 text-15 ${lit ? 'text-ink-700' : 'text-ink-300'}`}>{label}</Text>
+              <Toggle
+                on={catOn(column)}
+                label={`${label} 알림`}
+                disabled={!pushOn}
+                onChange={(on) => void toggleCat(column, on)}
+              />
+            </View>
+            );
+          })}
         </View>
 
         <View className="overflow-hidden rounded-card bg-white py-1">

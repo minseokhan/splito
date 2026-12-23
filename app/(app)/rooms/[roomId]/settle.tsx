@@ -16,7 +16,7 @@ import { useToast } from '@/components/Toast';
 import { TransferCard, type Party } from '@/components/TransferCard';
 import { useMyPrivateExpenses, useSetExpenseScope } from '@/hooks/useExpense';
 import { useFeed, useReconfirmPendingFx } from '@/hooks/useFeed';
-import { usePayoutAccount, useRequestPayoutAccount } from '@/hooks/usePayoutAccount';
+import { usePayoutAccount } from '@/hooks/usePayoutAccount';
 import { usePoolDeposits } from '@/hooks/usePool';
 import { useRoom, useRoomMembers } from '@/hooks/useRooms';
 import {
@@ -282,7 +282,6 @@ type CardContainerProps = {
 function CardContainer({ roomId, roomName, item, from, to, guestName, busy, onSend, onReceived, onReject, onCancel }: CardContainerProps) {
   const toast = useToast();
   const { data: account } = usePayoutAccount(roomId, item.to);
-  const requestAccount = useRequestPayoutAccount(roomId);
   const send = item.dir === 'send';
 
   const copy = async () => {
@@ -323,12 +322,6 @@ function CardContainer({ roomId, roomName, item, from, to, guestName, busy, onSe
       onPrimary={send ? onSend : onReceived}
       onReject={onReject}
       onCancel={onCancel}
-      onRequestAccount={() =>
-        requestAccount.mutate(item.to, {
-          onSuccess: () => toast(`${to.name}님께 계좌를 요청했어요`),
-          onError: showError,
-        })
-      }
     />
   );
 }

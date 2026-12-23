@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { api } from '@/services/api';
 import { deleteAccount } from '@/services/auth';
 
 import Settings from '../settings';
@@ -15,8 +16,10 @@ jest.mock('@/services/auth', () => ({
   updateNickname: jest.fn(),
   updatePushEnabled: jest.fn(),
 }));
+jest.mock('@/services/api', () => ({ api: { updatePushCategory: jest.fn() } }));
+let mockProfile: Record<string, unknown> = { nickname: '민지' };
 jest.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ session: { user: { app_metadata: { provider: 'kakao' } } }, profile: { nickname: '민지' }, refreshProfile: jest.fn() }),
+  useAuth: () => ({ session: { user: { app_metadata: { provider: 'kakao' } } }, profile: mockProfile, refreshProfile: jest.fn() }),
 }));
 jest.mock('@/hooks/usePayoutAccount', () => ({ useMyPayoutAccount: () => ({ data: null }) }));
 let mockRooms: unknown[] = [];
@@ -66,5 +69,29 @@ describe('내 정보 · 회원 탈퇴', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(auth)/login'));
     expect(deleteAccount).toHaveBeenCalled();
     expect(mockToast).toHaveBeenCalledWith('탈퇴했어요. 그동안 이용해 주셔서 고마워요');
+  });
+});
+
+describe('내 정보 · 알림 설정(노션 44번)', () => {
+  beforeEach(() => {
+    mockProfile = { nickname: '민지' };
+    jest.clearAllMocks();
+  });
+
+  it('정산·지출·여행 방·예산·공금 카테고리를 따로 켜고 끈다', async () => {
+    mockProfile = { nickname: '민지', push_enabled: true, push_settle: true, push_expense: true, push_room: true, push_budget: true };
+    await render(<Settings />);
+    for (const name of ['정산 알림', '지출 알림', '여행 방 알림', '예산·공금 알림']) {
+      expect(screen.getByRole('switch', { name })).toBeEnabled();
+    }
+    await fireEvent.press(screen.getByRole('switch', { name: '지출 알림' }));
+    await waitFor(() => expect(api.updatePushCategory).toHaveBeenCalledWith('push_expense', false));
+    expect(screen.getByRole('switch', { name: '지출 알림' })).not.toBeChecked();
+  });
+
+  it('알림 받기를 끄면 카테고리 토글은 누를 수 없다', async () => {
+    mockProfile = { nickname: '민지', push_enabled: false };
+    await render(<Settings />);
+    expect(screen.getByRole('switch', { name: '정산 알림' })).toBeDisabled();
   });
 });

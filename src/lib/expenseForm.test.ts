@@ -2,6 +2,7 @@ import {
   addItem,
   defaultScheduleId,
   scheduleMatchesCategory,
+  pickScheduleByName,
   draftFromExpense,
   draftFromParse,
   emptyDraft,
@@ -526,5 +527,59 @@ describe('scheduleMatchesCategory', () => {
     expect(scheduleMatchesCategory('sightseeing', 'USJ 입장')).toBe(true);
     expect(scheduleMatchesCategory('food', '오사카성 공원')).toBe(false);
     expect(scheduleMatchesCategory('other', '도톤보리 먹방')).toBe(false);
+  });
+});
+
+// 노션 40번 키워드 표(프로토타입 REC_KW와 같음)
+describe('scheduleMatchesCategory 키워드 표', () => {
+  const cases: [string, string[]][] = [
+    ['food', ['석식', '저녁 자유식', '점심', '아침', '먹방', '이치란 라멘', '맛집', '카페', '디저트', '타코야키', '야키니쿠', '뷔페']],
+    ['transport', ['공항 이동', '간사이공항', '버스', '기차', '지하철', '택시', '오사카 → 교토', '항공', '난바역', '패스포트']],
+    ['shopping', ['린쿠 아울렛', '쇼핑', '신사이바시 자유시간', '구로몬 시장', '백화점', '돈키호테', '면세', '도톤보리 거리']],
+    ['sightseeing', ['입장', '투어', '유니버설 스튜디오', '나라 공원', '오사카성', '기요미즈데라', '절', '체험', '박물관', '전망대', '신사', '사원', '주유패스', 'USJ']],
+    ['lodging', ['호텔', '숙소', '체크인', '체크아웃', '료칸', '숙박']],
+  ];
+  it.each(cases)('%s 키워드가 든 일정은 추천', (category, titles) => {
+    for (const t of titles) expect([t, scheduleMatchesCategory(category, t)]).toEqual([t, true]);
+  });
+  it('여러 카테고리에 걸리면 각 카테고리에서 모두 추천(호텔 석식 뷔페 = 식비·숙소)', () => {
+    expect(scheduleMatchesCategory('food', '호텔 석식 뷔페')).toBe(true);
+    expect(scheduleMatchesCategory('lodging', '호텔 석식 뷔페')).toBe(true);
+    expect(scheduleMatchesCategory('shopping', '호텔 석식 뷔페')).toBe(false);
+  });
+  it('기타는 추천 없음, 카테고리를 바꾸면 결과가 바뀐다', () => {
+    expect(scheduleMatchesCategory('other', '호텔 석식 뷔페')).toBe(false);
+    expect(scheduleMatchesCategory('food', '오사카성')).toBe(false);
+    expect(scheduleMatchesCategory('sightseeing', '오사카성')).toBe(true);
+  });
+});
+
+// 지출-일정 자동 연결(노션 45번) 후보 고르기
+describe('pickScheduleByName', () => {
+  const s = (id: string, dayIndex: number, title: string) => ({ id, dayIndex, title });
+  const items = [s('d1', 1, '이치란 라멘'), s('a', 2, '이치란 라멘'), s('b', 2, '오사카성'), s('c', 2, '이치란 라멘 난바점'), s('e', 3, '이치란 라멘')];
+  const ichiran = (t: string) => t.startsWith('이치란');
+  const base = { items, dayIndex: 2, paidTime: '18:00', linkedIds: new Set<string>(), matches: ichiran };
+  it('같은 이름 일정이 여러 날이면 결제일 일정', () => {
+    expect(pickScheduleByName(base)).toBe('a');
+    expect(pickScheduleByName({ ...base, dayIndex: 3 })).toBe('e');
+  });
+  it('맞는 일정이 없으면 null', () => {
+    expect(pickScheduleByName({ ...base, matches: () => false })).toBeNull();
+    expect(pickScheduleByName({ ...base, dayIndex: 4 })).toBeNull();
+  });
+  it('같은 날 같은 가게가 2개면 아직 지출이 안 붙은 일정 우선', () => {
+    expect(pickScheduleByName({ ...base, linkedIds: new Set(['a']) })).toBe('c');
+    expect(pickScheduleByName({ ...base, linkedIds: new Set(['a', 'c']) })).toBe('a');
+  });
+  it('새벽(4시 전) 결제는 전날 일정도 비교한다', () => {
+    const night = { ...base, dayIndex: 3, matches: (t: string) => t === '오사카성' };
+    expect(pickScheduleByName({ ...night, paidTime: '01:30' })).toBe('b');
+    expect(pickScheduleByName({ ...night, paidTime: '03:59' })).toBe('b');
+    expect(pickScheduleByName({ ...night, paidTime: '04:00' })).toBeNull();
+    expect(pickScheduleByName({ ...night, paidTime: null })).toBeNull();
+    // 결제일 일정이 먼저, 이미 붙었으면 전날 일정
+    expect(pickScheduleByName({ ...base, dayIndex: 3, paidTime: '00:10' })).toBe('e');
+    expect(pickScheduleByName({ ...base, dayIndex: 3, paidTime: '00:10', linkedIds: new Set(['e']) })).toBe('a');
   });
 });

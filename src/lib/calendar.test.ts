@@ -1,4 +1,4 @@
-import { addDays, dateLabel, monthGrid, monthTitle, shiftMonth, shortDate, tripDayTag, WEEKDAYS } from './calendar';
+import { addDays, calendarOpenMonth, dateLabel, monthGrid, monthTitle, shiftMonth, shortDate, tripDayTag, WEEKDAYS } from './calendar';
 
 describe('monthGrid', () => {
   it('일요일부터 시작하는 7열 격자, 1일 앞은 빈칸', () => {
@@ -75,6 +75,24 @@ describe('addDays', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
     expect(addDays('2026-10-22', 0)).toBe('2026-10-22');
+  });
+});
+
+describe('calendarOpenMonth', () => {
+  it('결제일 연도가 여행 시작 연도와 같으면 결제일의 달로 연다', () => {
+    expect(calendarOpenMonth('2026-12-21', '2026-12-19')).toBe('2026-12');
+    expect(calendarOpenMonth('2026-10-28', '2026-11-17')).toBe('2026-10');
+  });
+  it('연도가 다르면(AI가 연도를 잘못 읽음) 여행 시작 달로 연다(앱 검토 2번)', () => {
+    expect(calendarOpenMonth('2020-12-21', '2026-12-19')).toBe('2026-12');
+  });
+  it('연말·연초 여행이면 종료일 연도도 같은 해로 본다', () => {
+    expect(calendarOpenMonth('2027-01-02', '2026-12-30', '2027-01-03')).toBe('2027-01');
+  });
+  it('여행 기간이 없거나 결제일이 비면 결제일 달 / 없음', () => {
+    expect(calendarOpenMonth('2020-12-21', null)).toBe('2020-12');
+    expect(calendarOpenMonth('', '2026-12-19')).toBe('2026-12');
+    expect(calendarOpenMonth('', null)).toBeNull();
   });
 });
 

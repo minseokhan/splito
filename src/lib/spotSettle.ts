@@ -75,11 +75,25 @@ export function nextExpenseSelection(
   return { selected: next, payerMemberId: target.payerMemberId };
 }
 
-// QR로 들어온 사람만 결제자에게 직접 송금한다. '송금했어요'는 알림일 뿐이고,
-// 확정 기준은 결제자가 확인해 송금이 기록된 것이다(PRD §7.2와 같은 규칙).
-export function qrProgress(people: SpotParticipant[], payerMemberId: string): { due: number; done: number } {
-  const due = people.filter((m) => m.isQr && m.memberId !== payerMemberId);
+// 결제자를 뺀 함께한 사람 모두(동행 + QR)가 결제자에게 바로 송금한다(노션 41번 ②).
+// '송금했어요'는 알림일 뿐이고, 확정 기준은 결제자가 확인해 송금이 기록된 것이다(PRD §7.2와 같은 규칙).
+export function spotProgress(people: SpotParticipant[], payerMemberId: string): { due: number; done: number } {
+  const due = people.filter((m) => m.memberId !== payerMemberId);
   return { due: due.length, done: due.filter((m) => m.confirmed).length };
+}
+
+export type SpotStage = 'draft' | 'progress' | 'done';
+
+// 보내기 전 → 진행 중(못 받은 사람 있음) → 완료(모두 받음).
+export function spotStage(a: { sent: boolean; due: number; done: number }): SpotStage {
+  if (!a.sent) return 'draft';
+  return a.done >= a.due ? 'done' : 'progress';
+}
+
+// 지출 내역의 진행 중 배지. 내가 함께하지 않은 정산이면 내 몫을 쓰지 않는다.
+export function spotBadgeText(a: { people: number; myShare: number | null; due: number; done: number }): string {
+  const mine = a.myShare === null ? '' : ` · 내 몫 ${formatKrw(a.myShare)}`;
+  return `이 자리 정산 · ${a.people}명${mine} · 송금 ${a.done}/${a.due}`;
 }
 
 // QR이 가리키는 공개 웹 주소. /i(초대)와 달리 앱 딥링크를 걸지 않는다 —

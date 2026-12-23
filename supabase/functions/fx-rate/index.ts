@@ -20,6 +20,11 @@ async function writeCache(date: string, map: RateMap): Promise<void> {
   if (error) throw error;
 }
 
+async function markNoRate(date: string): Promise<void> {
+  const { error } = await admin.from('fx_no_rate_days').upsert({ base_date: date }, { onConflict: 'base_date', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
 async function fetchDay(date: string): Promise<KeximRow[] | null> {
   const url = 'https://oapi.koreaexim.go.kr/site/program/financial/exchangeJSON' +
     `?authkey=${Deno.env.get('KEXIM_API_KEY')}&searchdate=${date.replaceAll('-', '')}&data=AP01`;
@@ -47,5 +52,5 @@ Deno.serve(async (req) => {
     return errorResponse('INVALID_INPUT', 400);
   }
 
-  return json(await resolveRate({ now: new Date(), readCache, fetchDay, writeCache }, date, currency));
+  return json(await resolveRate({ now: new Date(), readCache, fetchDay, writeCache, markNoRate }, date, currency));
 });

@@ -12,6 +12,8 @@ export type Deps = {
   readCache(date: string): Promise<RateMap | null>;
   fetchDay(date: string): Promise<KeximRow[] | null>; // null = 네트워크·SSL·API 실패, [] = 고시 없음
   writeCache(date: string, map: RateMap): Promise<void>;
+  // 지난 날짜인데 고시가 없음(주말·휴일). save_expense._lookup_fx는 이 날짜들만 건너 이전 고시일을 쓴다.
+  markNoRate(date: string): Promise<void>;
 };
 
 const LOOKBACK_DAYS = 10; // save_expense._lookup_fx와 같은 범위: date-10 ~ date
@@ -43,7 +45,8 @@ function minusDays(date: string, n: number): string {
 
 export async function resolveRate(deps: Deps, date: string, currency: string): Promise<RateResult> {
   if (currency === 'KRW') return { base_date: date, rate: 1, source: 'krw' };
-  if (date > kstToday(deps.now)) return { status: 'pending' };
+  const today = kstToday(deps.now);
+  if (date > today) return { status: 'pending' };
   try {
     for (let i = 0; i <= LOOKBACK_DAYS; i++) {
       const day = minusDays(date, i);
@@ -51,7 +54,10 @@ export async function resolveRate(deps: Deps, date: string, currency: string): P
       if (!map) {
         const rows = await deps.fetchDay(day);
         if (rows === null) return { status: 'pending' };
-        if (rows.length === 0) continue; // 휴일·고시 전
+        if (rows.length === 0) { // 휴일·고시 전
+          if (day < today) await deps.markNoRate(day); // 오늘은 아직 고시 전일 수 있어 기록하지 않는다
+          continue;
+        }
         map = normalizeKeximRows(rows);
         await deps.writeCache(day, map);
       }

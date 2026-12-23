@@ -1,4 +1,4 @@
-import { Check, Circle, CheckCircleSolid, InfoCircle, QrCode, Square, CheckSquareSolid } from 'iconoir-react-native';
+import { Circle, CheckCircleSolid, Group, NavArrowRight, QrCode, Square, CheckSquareSolid } from 'iconoir-react-native';
 import { useMemo, useState } from 'react';
 import { Dimensions, Pressable, ScrollView, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -95,6 +95,23 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
 
   const payerName = members.find((m) => m.id === payerMemberId)?.name ?? '결제자';
   const payerIsMe = payerMemberId === myMemberId;
+  const mates = rows.filter((r) => !r.isQr);
+  const qrs = rows.filter((r) => r.isQr);
+  const renderRow = (r: Row, i: number) => (
+    <MemberRow
+      key={r.member.id}
+      row={r}
+      first={i === 0}
+      sent={sent}
+      on={chosen.includes(r.member.id)}
+      // 작성 중에는 고르는 대로 즉시 바뀌어야 하니 화면이 계산하고,
+      // 보낸 뒤에는 품목 지정이 반영된 서버 값을 쓴다.
+      share={sent ? r.share : r.isPayer ? totals.payerShare : totals.share}
+      payerIsMe={payerIsMe}
+      onToggle={() => toggleMember(r.member.id)}
+      onConfirm={(confirmed) => onConfirm({ memberId: r.member.id, confirmed })}
+    />
+  );
 
   const toggleExpense = (id: string) => {
     const next = nextExpenseSelection(spot.expenses, picked, id);
@@ -125,7 +142,7 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
   };
 
   return (
-    <BottomSheet visible onClose={onClose} title="이 자리 정산" subtitle={`${spot.scheduleTime} · ${spot.scheduleTitle}`}>
+    <BottomSheet visible onClose={onClose} title="이 자리 정산" subtitle={[spot.scheduleTime, spot.scheduleTitle].filter(Boolean).join(' · ')}>
       <ScrollView
         style={{ maxHeight: Dimensions.get('window').height * 0.58 }}
         contentContainerClassName="gap-3.5 pb-1"
@@ -201,7 +218,7 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
           </View>
         )}
 
-        {/* 함께한 사람 */}
+        {/* 함께한 사람 — 동행 / QR로 참여한 사람 두 묶음(노션 41번 ③). 1인 금액은 전체 기준 */}
         <View className="gap-0.5">
           <View className="flex-row items-end justify-between pb-1">
             <Text className="font-semibold text-base text-ink">함께한 사람 {chosen.length}명</Text>
@@ -209,36 +226,27 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
               1인 <Text className="font-semibold text-ink">{formatKrw(totals.share)}</Text>
             </Text>
           </View>
-          {rows.map((r, i) => (
-            <MemberRow
-              key={r.member.id}
-              row={r}
-              first={i === 0}
-              sent={sent}
-              on={chosen.includes(r.member.id)}
-              // 작성 중에는 고르는 대로 즉시 바뀌어야 하니 화면이 계산하고,
-              // 보낸 뒤에는 품목 지정이 반영된 서버 값을 쓴다.
-              share={sent ? r.share : r.isPayer ? totals.payerShare : totals.share}
-              payerIsMe={payerIsMe}
-              onToggle={() => toggleMember(r.member.id)}
-              onConfirm={(confirmed) => onConfirm({ memberId: r.member.id, confirmed })}
-            />
-          ))}
-        </View>
-
-        {/* 안내 */}
-        <View className="flex-row gap-2 rounded-chip bg-sky-50 px-3 py-2.5">
-          <Icon as={InfoCircle} size={15} color={colors.ink[400]} />
-          <Text className="min-w-0 flex-1 text-xs text-ink-500">
-            동행 몫은 여행 정산에 합쳐지고, QR로 들어온 사람은 {payerIsMe ? '나' : payerName}에게 바로 송금해요.
-          </Text>
+          <Text className="pt-2 font-semibold text-xs text-ink-300">동행 {mates.length}명</Text>
+          {mates.map(renderRow)}
+          {qrs.length > 0 && (
+            <>
+              {/* 구분 띠 6px, 시트 좌우 끝까지 */}
+              <View className="-mx-5 mt-1.5 h-1.5 bg-app" />
+              <View className="flex-row items-center gap-1.5 pt-4">
+                <Icon as={QrCode} size={14} color={colors.success.DEFAULT} />
+                <Text className="font-semibold text-xs text-success">QR로 참여한 사람 {qrs.length}명</Text>
+              </View>
+              {qrs.map(renderRow)}
+            </>
+          )}
         </View>
       </ScrollView>
 
       <PrimaryButton
         title={sent ? '닫기' : '정산 요청 보내기'}
         variant="dark"
-        disabled={busy}
+        // 보낸 뒤의 [닫기]는 송금 확인(busy) 중에도 그대로 둔다 — 회색으로 깜빡이지 않게(앱 검토 이미지 3번).
+        disabled={!sent && busy}
         onPress={sent ? onClose : send}
       />
     </BottomSheet>
@@ -309,7 +317,7 @@ function MemberRow({
   );
 }
 
-// 보낸 뒤 오른쪽 배지. QR 참여자만 상태가 움직이고, 확인은 받는 사람(결제자)만 누를 수 있다.
+// 보낸 뒤 오른쪽 배지. 결제자를 뺀 모두(동행 + QR)가 바로 송금하고, 확인은 받는 사람(결제자)만 누를 수 있다.
 function StatusBadge({
   row,
   share,
@@ -322,8 +330,7 @@ function StatusBadge({
   onConfirm: (confirmed: boolean) => void;
 }) {
   if (row.isPayer) return <Pill label="받는 사람" />;
-  if (!row.isQr) return <Pill label="여행 정산에 포함" />;
-  if (!payerIsMe) return <Pill label="송금 대기" tone="warning" />;
+  if (!payerIsMe) return <Pill label={row.confirmed ? '송금 완료' : '송금 대기'} tone={row.confirmed ? 'success' : 'warning'} />;
   if (row.confirmed) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={`${row.member.name} 송금 확인 취소`} onPress={() => onConfirm(false)}>
@@ -336,7 +343,7 @@ function StatusBadge({
       accessibilityRole="button"
       accessibilityLabel={`${row.member.name} ${formatKrw(share)} 받았어요`}
       onPress={() => onConfirm(true)}
-      className="h-8 shrink-0 justify-center rounded-badge bg-primary-text px-2.5 active:opacity-80"
+      className="h-8 shrink-0 justify-center rounded-badge bg-ink px-2.5 active:opacity-80"
     >
       <Text style={{ fontVariant: ['tabular-nums'] }} className="font-semibold text-xs text-white">
         {formatKrw(share)} · 받았어요
@@ -355,18 +362,18 @@ function Pill({ label, tone }: { label: string; tone?: 'warning' | 'success' }) 
   );
 }
 
-// 일정 카드 아래 상태 줄. 민트 = QR 송금까지 다 끝남, 노랑 = 아직.
-export function SpotStatusRow({ text, done, onPress }: { text: string; done: boolean; onPress: () => void }) {
+// 일정 카드 아래 노란 요약 줄(진행 중일 때만, 노션 41번 ④). 완료되면 일정표에서는 숨긴다.
+export function SpotStatusRow({ text, onPress }: { text: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={text}
       onPress={onPress}
-      className={`flex-row items-center gap-2 rounded-toggle px-2.5 py-[7px] ${done ? 'bg-success-bg' : 'bg-warning-spot'}`}
+      className="flex-row items-center gap-2 rounded-badge bg-warning-spot px-2.5 py-[7px]"
     >
-      <Icon as={Check} size={15} color={done ? colors.success.DEFAULT : colors.warning['spot-text']} />
-      <Text className={`min-w-0 flex-1 font-semibold text-xs ${done ? 'text-success' : 'text-warning-spot-text'}`}>{text}</Text>
-      <Icon as={QrCode} size={14} color={done ? colors.success.DEFAULT : colors.warning['spot-text']} />
+      <Icon as={Group} size={15} color={colors.warning['spot-text']} />
+      <Text className="min-w-0 flex-1 font-semibold text-xs text-warning-spot-text">{text}</Text>
+      <Icon as={NavArrowRight} size={14} color={colors.warning['spot-text']} />
     </Pressable>
   );
 }
