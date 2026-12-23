@@ -37,7 +37,6 @@ export function ExpenseCard({ row, payerName, recorderName, spot, onPress }: Pro
             <Text className="shrink font-semibold text-sm text-ink" numberOfLines={1}>
               {merchant}
             </Text>
-            {row.visibility === 'private' && <Badge kind="private" />}
             {row.needsReview && <Badge kind="review" />}
           </View>
           <Text className="text-xs text-ink-300" numberOfLines={1}>
