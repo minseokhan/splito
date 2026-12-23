@@ -1,6 +1,6 @@
 import * as Application from 'expo-application';
 import { router } from 'expo-router';
-import { Bank, Bell, CheckCircleSolid, Circle, LogOut, Mail, NavArrowRight, Page, ShieldCheck, UserXmark, WarningCircle } from 'iconoir-react-native';
+import { Bank, Bell, CheckCircleSolid, Circle, Coins, CreditCard, LogOut, Mail, NavArrowRight, Page, ShieldCheck, Suitcase, UserXmark, Wallet, WarningCircle } from 'iconoir-react-native';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,10 +18,7 @@ import { useMyRooms } from '@/hooks/useRooms';
 import { toUserError } from '@/lib/errors';
 import { nicknameSchema } from '@/lib/profile';
 import { unsettledLines } from '@/lib/withdraw';
-<<<<<<< HEAD
 import { api } from '@/services/api';
-=======
->>>>>>> origin/dev
 import { deleteAccount, signOut, updateMarketing, updateNickname, updatePushEnabled } from '@/services/auth';
 import { colors } from '@/theme/tokens';
 
@@ -46,11 +43,12 @@ function Row({ icon, label, value, onPress, right, danger }: RowProps) {
 }
 
 // 알림 설정 카테고리(노션 44번). 서버 _push가 같은 컬럼으로 거른다.
+// 아이콘은 여행 상세와 같은 것(정산 Coins · 공금 Wallet)을 쓴다(앱 검토 이미지 4번).
 const PUSH_CATEGORIES = [
-  { column: 'push_settle', label: '정산' },
-  { column: 'push_expense', label: '지출' },
-  { column: 'push_room', label: '여행 방' },
-  { column: 'push_budget', label: '예산·공금' },
+  { column: 'push_settle', label: '정산', icon: Coins },
+  { column: 'push_expense', label: '지출', icon: CreditCard },
+  { column: 'push_room', label: '여행 방', icon: Suitcase },
+  { column: 'push_budget', label: '예산·공금', icon: Wallet },
 ] as const;
 type PushColumn = (typeof PUSH_CATEGORIES)[number]['column'];
 
@@ -209,8 +207,10 @@ export default function Settings() {
 
         <View className="overflow-hidden rounded-card bg-white py-1">
           <Row icon={Bell} label="알림 받기" right={<Toggle on={pushOn} label="알림 받기" onChange={(on) => void togglePush(on)} />} />
-          {PUSH_CATEGORIES.map(({ column, label }) => (
-            <View key={column} className="flex-row items-center gap-3 py-3.5 pl-[54px] pr-5">
+          {PUSH_CATEGORIES.map(({ column, label, icon }) => (
+            // 작은 아이콘을 '알림 받기' 벨 아이콘보다 오른쪽(글자 시작선 54)에 둔다.
+            <View key={column} className="flex-row items-center gap-2 py-3.5 pl-[54px] pr-5">
+              <Icon as={icon} size={18} color={pushOn ? colors.ink[500] : colors.ink[300]} />
               <Text className={`flex-1 text-15 ${pushOn ? 'text-ink-700' : 'text-ink-300'}`}>{label}</Text>
               <Toggle
                 on={catOn(column)}

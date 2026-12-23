@@ -142,7 +142,7 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
   };
 
   return (
-    <BottomSheet visible onClose={onClose} title="이 자리 정산" subtitle={`${spot.scheduleTime} · ${spot.scheduleTitle}`}>
+    <BottomSheet visible onClose={onClose} title="이 자리 정산" subtitle={[spot.scheduleTime, spot.scheduleTitle].filter(Boolean).join(' · ')}>
       <ScrollView
         style={{ maxHeight: Dimensions.get('window').height * 0.58 }}
         contentContainerClassName="gap-3.5 pb-1"
@@ -245,7 +245,8 @@ export function SpotSettleSheet({ spot, members, myMemberId, busy, onClose, onSe
       <PrimaryButton
         title={sent ? '닫기' : '정산 요청 보내기'}
         variant="dark"
-        disabled={busy}
+        // 보낸 뒤의 [닫기]는 송금 확인(busy) 중에도 그대로 둔다 — 회색으로 깜빡이지 않게(앱 검토 이미지 3번).
+        disabled={!sent && busy}
         onPress={sent ? onClose : send}
       />
     </BottomSheet>

@@ -48,8 +48,8 @@ export function ItemRow(p: Props) {
   const open = p.expanded;
   const editing = open && !p.readOnly;
   const qty = p.quantity > 1 ? ` ×${p.quantity}` : '';
-  // 비어 있으면 회색 안내 글자(28번 UX 라이팅). 금액 입력값이 비면 금액도 안내 글자.
-  const name = p.nameKo || p.nameOriginal || '품목명을 입력해 주세요';
+  // 비어 있으면 회색(#8A92A3) 안내 글자 '품목명 입력'·'금액 입력'(앱 검토 8번).
+  const name = p.nameKo || p.nameOriginal || '품목명 입력';
   const unnamed = !p.nameKo && !p.nameOriginal;
   const noAmount = !p.amountText;
   const mainCls = p.isKrw ? 'text-ink' : 'text-local';
@@ -81,7 +81,7 @@ export function ItemRow(p: Props) {
                   <Input
                     value={p.nameKo}
                     onChangeText={p.onChangeName}
-                    placeholder="품목명을 입력해 주세요"
+                    placeholder="품목명 입력"
                     accessibilityLabel="품목 이름"
                     className={`flex-shrink ${BOX} text-ink`}
                   />
@@ -104,7 +104,7 @@ export function ItemRow(p: Props) {
                   )}
                 </>
               ) : (
-                <Text numberOfLines={1} className={`flex-shrink font-semibold text-15 ${unnamed ? 'text-ink-400' : 'text-ink'}`}>
+                <Text numberOfLines={1} className={`flex-shrink font-semibold text-15 ${unnamed ? 'text-ink-300' : 'text-ink'}`}>
                   {name}
                 </Text>
               )}
@@ -121,7 +121,7 @@ export function ItemRow(p: Props) {
                     setAmount(t);
                     p.onChangeAmount?.(t);
                   }}
-                  placeholder="0"
+                  placeholder="금액 입력"
                   keyboardType="numbers-and-punctuation"
                   accessibilityLabel="품목 금액"
                   style={TABULAR}
@@ -130,8 +130,8 @@ export function ItemRow(p: Props) {
                 {p.isKrw && <Text className={`font-semibold text-15 ${mainCls}`}>원</Text>}
               </View>
             ) : (
-              <Text style={TABULAR} className={`font-semibold text-15 ${noAmount ? 'text-ink-400' : mainCls}`}>
-                {noAmount ? '금액을 입력해 주세요' : mainLabel}
+              <Text style={TABULAR} className={`font-semibold text-15 ${noAmount ? 'text-ink-300' : mainCls}`}>
+                {noAmount ? '금액 입력' : mainLabel}
               </Text>
             )}
           </View>
