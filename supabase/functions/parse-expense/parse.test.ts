@@ -206,6 +206,22 @@ Deno.test('연도 없는 날짜 → room_start_date 연도(없으면 올해) + l
   assertEquals(b.data.confidence, 'low');
 });
 
+Deno.test('여행 연도와 동떨어진 연도 → 연·일 뒤바뀜(26-12-20 → 2020-12-26)을 되돌리고, 아니면 여행 연도로 + low', async () => {
+  const run = async (date: string, over: Record<string, unknown> = {}) => {
+    const r = await parseExpense(fake([reply(ok({ paid_local_date: date }))]).deps, imageReq(over));
+    assert(r.ok);
+    return r.data;
+  };
+  const a = await run('2020-12-26', { room_start_date: '2026-12-19' });
+  assertEquals(a.paid_local_date, '2026-12-20');
+  assertEquals(a.confidence, 'low');
+  assertEquals((await run('2019-12-05', { room_start_date: '2026-12-19' })).paid_local_date, '2026-12-05');
+  assertEquals((await run('2020-10-21')).paid_local_date, '2026-10-21'); // room_start_date 없으면 올해(KST)
+  const ok1 = await run('2027-01-02', { room_start_date: '2026-12-28' }); // 연말연시 여행은 그대로
+  assertEquals(ok1.paid_local_date, '2027-01-02');
+  assertEquals(ok1.confidence, 'high');
+});
+
 Deno.test('URL·계좌번호 패턴이 든 품목 → 그 품목만 low', async () => {
   const items = [
     { name_original: 'visit https://evil.example', name_ko: '방문', quantity: 1, amount: 100, confidence: 'high' },

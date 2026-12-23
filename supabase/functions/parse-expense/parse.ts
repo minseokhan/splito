@@ -44,6 +44,7 @@ type VoiceCurrent = { key: string; store: string | null; title: string; quantity
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isDate = (s: string) => DATE.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
 const TIMEOUT_MS = 25_000;
 const STATUS: Record<string, number> = {
   FORBIDDEN: 403, AI_QUOTA_EXCEEDED: 429, UPLOAD_INVALID: 400, NOT_A_RECEIPT: 422,
@@ -230,9 +231,18 @@ function postprocess(d: ParsedExpenseHint, req: Req, now: Date): ParsedExpenseHi
     SUSPICIOUS.test(i.name_original) || SUSPICIOUS.test(i.name_ko) ? { ...i, confidence: 'low' as const } : i
   );
   if (!out.currency || out.currency_ambiguous) out.currency = req.base_currency;
+  const year = req.room_start_date?.slice(0, 4) ?? String(new Date(now.getTime() + 9 * 3600_000).getUTCFullYear());
   if (out.paid_local_date?.startsWith('--')) {
-    const year = req.room_start_date?.slice(0, 4) ?? String(new Date(now.getTime() + 9 * 3600_000).getUTCFullYear());
     out.paid_local_date = year + out.paid_local_date.slice(1);
+    out.confidence = 'low';
+  }
+  // 여행 연도와 2년 이상 떨어진 연도는 오독이다. 'YY-MM-DD'를 'DD-MM-YY'로 읽은 경우(26-12-20 → 2020-12-26)가
+  // 실제로 있었고, 그 지출은 2020년 날짜로 저장돼 여행 날짜 탭에서 사라진 것처럼 보였다.
+  const [y, m, day] = out.paid_local_date?.split('-') ?? [];
+  if (y && Math.abs(Number(y) - Number(year)) > 1) {
+    const swapped = `20${day}-${m}-${y.slice(2)}`;
+    out.paid_local_date = isDate(swapped) && Math.abs(Number(day) + 2000 - Number(year)) <= 1 ? swapped : `${year}-${m}-${day}`;
+    if (!isDate(out.paid_local_date)) out.paid_local_date = null;
     out.confidence = 'low';
   }
   return out;
