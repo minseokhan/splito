@@ -852,7 +852,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "_lookup_fx":
-{ Args: { "p_currency": string,"p_date": string }; Returns: {
+{ Args: { "p_currency": string,"p_date": string,"p_now"?: string }; Returns: {
               "base_date": string,"rate": number
             }[]
                            },
