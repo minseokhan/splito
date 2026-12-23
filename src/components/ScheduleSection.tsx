@@ -120,7 +120,7 @@ function AddScheduleButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       onPress={onPress}
       className="h-12 flex-row items-center justify-center gap-1 rounded-button bg-white active:bg-app"
-      style={{ borderWidth: 1.5, borderColor: colors.line.off }}
+      style={{ borderWidth: 1, borderColor: colors.line.off }} // 1.5는 두꺼워 보여 1로(2026-12-23)
     >
       <Icon as={Plus} size={16} color={colors.ink[500]} />
       <Text className="font-semibold text-15 text-ink-500">일정 추가</Text>
