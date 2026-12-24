@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useScheduleItems } from '@/hooks/useBooking';
 import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
-import { draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
+import { defaultCurrency, draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
 import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
 import { formatForeign } from '@/lib/money';
 import { schedulesForParse } from '@/lib/ocr';
@@ -108,7 +108,9 @@ export default function NewExpense() {
 
   const manual = () => {
     const source: ExpenseSource = method === 'photo' ? 'receipt' : method === 'text' ? 'card_text' : 'manual';
-    const draft = emptyDraft({ ...ctx(source), currency: room.base_currency });
+    // 직접 기록만: 여행 시작 전 결제는 원화로 시작한다(노션 52번).
+    const currency = source === 'manual' ? defaultCurrency(localToday(), room.start_date ?? null, room.base_currency) : room.base_currency;
+    const draft = emptyDraft({ ...ctx(source), currency });
     void goReview({ ...draft, photos: photos(photo, 'receipt') }, photo ? [photo.local] : []);
   };
 

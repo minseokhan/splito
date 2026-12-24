@@ -16,11 +16,8 @@ type Props = {
 export function ScheduleEmpty({ days, onAddSchedule }: Props) {
   return (
     <View className="gap-3 px-5">
-      {/* 원본 1a: 그림 없이 제목·설명만(위 20 · 좌우 12 · 아래 8) */}
-      <View className="items-center gap-2 px-3 pb-2 pt-5">
-        <Text className="mt-1 font-semibold text-lg text-ink">여행 일정을 만들어 보세요</Text>
-        <Text className="text-center text-sm text-ink-500">{'날짜별로 일정을 적어 두면\n지출이 일정별로 정리돼요'}</Text>
-      </View>
+      {/* 회색 한 줄 안내(노션 49번 ②). 지출 내역의 '첫 지출을 올려보세요'와 같은 스타일 */}
+      <Text className="px-3 pb-2 pt-5 text-center text-15 text-ink-300">아직 여행 일정이 없어요</Text>
       <View className="rounded-box border border-card-line bg-white py-1.5">
         {days.map((d) => (
           <Pressable

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Calendar, Check, Copy, InfoCircle, NavArrowDown, NavArrowRight, Plus, Xmark } from 'iconoir-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Image, Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Image, Modal, PanResponder, Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AvatarPerson } from '@/components/AvatarStack';
@@ -15,13 +15,14 @@ import { PoolPayToggle } from '@/components/PoolPayToggle';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ReceiptThumb } from '@/components/ReceiptThumb';
+import { CurrencySheet } from '@/components/review/CurrencySheet';
 import { ItemRow } from '@/components/review/ItemRow';
 import { RecommendBadge } from '@/components/review/RecommendBadge';
 import { Perforation, WavyBottom } from '@/components/review/TicketEdge';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useFeed } from '@/hooks/useFeed';
-import { useScheduleItems, useTripBooking } from '@/hooks/useBooking';
+import { useScheduleItems } from '@/hooks/useBooking';
 import { useDraft, useSaveExpense } from '@/hooks/useDraft';
 import { useUpdateExpense } from '@/hooks/useExpense';
 import { useFxPreview } from '@/hooks/useFxPreview';
@@ -35,7 +36,7 @@ import { describeDuplicate, findDuplicate, type DupCandidate } from '@/lib/dupli
 import { toUserError, type UserError } from '@/lib/errors';
 import {
   addItem,
-  defaultScheduleId,
+  defaultCurrency,
   draftFromExpense,
   effScope,
   kstToday,
@@ -51,6 +52,7 @@ import {
   setAssignees,
   splitItem,
   splitLabel,
+  switchCurrency,
   toDupInput,
   toggleWho,
   toSavePayload,
@@ -144,11 +146,10 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   const [fxTip, setFxTip] = useState(false);
   // ── 일정 연결(18번 ⑤). entry = 일정 상세의 [+ 지출]로 들어온 일정. 결제일을 바꾸면 선택값과 함께 초기화한다.
   const { data: scheduleItems = [] } = useScheduleItems(roomId);
-  const { data: booking } = useTripBooking(roomId);
-  // 자동 연결(45번)의 '미연결 일정 우선'에 쓴다. 지출이 이미 붙은 일정.
+  // 추천(46번)의 '미연결 일정 우선'에 쓴다. 지출이 이미 붙은 일정.
   const { data: feed } = useFeed(roomId);
   const [entry, setEntry] = useState<string | null>(scheduleId ?? null);
-  // undefined = 기본값 규칙을 따른다, null = [일정 없음]을 직접 골랐다
+  // undefined = 기본값(선택 안 함, 일정에서 들어왔으면 그 일정), null = [선택 안 함]을 직접 골랐다
   const [pickedSchedule, setPickedSchedule] = useState<string | null | undefined>(edit ? linkedScheduleId : undefined);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const target = scheduleItems.find((x) => x.id === entry) ?? null;
@@ -173,6 +174,15 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
 
   const fxNeeded = !!draft && draft.currency !== 'KRW' && draft.krwCharged === null && /^[A-Z]{3}$/.test(draft.currency);
   const fx = useFxPreview(fxNeeded ? draft.paidLocalDate : null, fxNeeded ? draft.currency : null);
+  // 입력 통화 바꾸기(노션 52번): 선택지 = 방 통화·원화·처음 인식(저장)된 통화. 바로 환산하도록 환율을 미리 받아 둔다.
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [currencyPicked, setCurrencyPicked] = useState(false);
+  const [readCurrency, setReadCurrency] = useState<string | null>(null);
+  if (draft && readCurrency === null) setReadCurrency((draft.aiResult as ParseResult | null)?.currency ?? draft.currency);
+  const baseCurrency = room?.base_currency ?? null;
+  const isForeign = (c: string | null) => !!c && c !== 'KRW' && /^[A-Z]{3}$/.test(c);
+  const baseFx = useFxPreview(isForeign(baseCurrency) ? (draft?.paidLocalDate ?? null) : null, baseCurrency);
+  const readFx = useFxPreview(isForeign(readCurrency) ? (draft?.paidLocalDate ?? null) : null, readCurrency);
   const { data: recent } = useQuery({
     queryKey: ['room', roomId, 'recent'],
     queryFn: () => api.recentExpenses(roomId, new Date(Date.now() - DUP_WINDOW_MS).toISOString()),
@@ -183,7 +193,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   if (draft && receiptDate === null) setReceiptDate(draft.paidLocalDate);
   if (draft && !autoOpened) {
     setAutoOpened(true);
-    const first = draft.items.find((it) => it.needsReview);
+    // 직접 기록의 빈 첫 품목도 바로 열어 둔다(노션 51번).
+    const first = draft.items.find((it) => it.needsReview) ?? draft.items.find((it) => !it.nameKo && !it.nameOriginal && !it.amountOriginal);
     if (first) setOpenBox(first.id);
   }
 
@@ -259,8 +270,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
   const dayTag = tripDayTag(draft.paidLocalDate, startDate, endDate);
   const dayIdx = dayIndexOfDate(draft.paidLocalDate, startDate, endDate);
   const dayItems = dayTag === '여행 후' ? [] : scheduleItems.filter((x) => x.dayIndex === dayIdx);
-  // 지출-일정 자동 연결(45번). 새 지출만: 가게 이름이 일정 이름과 맞으면 자동 선택('✦ 자동 연결'),
-  // 영수증 AI가 같은 가게로 본 일정은 표시만('✦ 추천'). 결제일·새벽·미연결 우선 규칙은 pickScheduleByName.
+  // 일정 추천(46번): 새 지출에서 가게 이름이 일정 이름과 맞거나 영수증 AI가 같은 가게로 본 일정. 표시만 하고 고르지는 않는다.
+  // 결제일·새벽·미연결 우선 규칙은 pickScheduleByName.
   const pickArgs = {
     items: dayTag === '여행 후' ? [] : scheduleItems,
     dayIndex: dayIdx,
@@ -273,21 +284,15 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
       : pickScheduleByName({ ...pickArgs, matches: (t) => merchantMatchesSchedule(draft.merchant, t) });
   const aiHint = edit ? null : ((draft.aiResult as ParseResult | null)?.schedule_hint ?? null);
   const aiId = aiHint ? pickScheduleByName({ ...pickArgs, matches: (t) => t === aiHint }) : null;
-  const scheduleSel =
-    pickedSchedule !== undefined
-      ? pickedSchedule
-      : (!entry && autoId) || defaultScheduleId({ dayItems, entryId: entry, isPackage: !!booking, paidTime: draft.paidLocalTime });
+  const scheduleSel = pickedSchedule !== undefined ? pickedSchedule : entry;
   const selItem = scheduleItems.find((x) => x.id === scheduleSel) ?? null;
-  // 일정 옆 배지: 자동 연결 > 추천(지금 고른 카테고리 키워드 또는 AI 판단).
+  // 일정 옆 '✦ 추천' 배지: 가게 이름 · AI 판단 · 지금 고른 카테고리 키워드.
   const badgeOf = (x: { id: string; title: string }) =>
-    x.id === autoId ? (
-      <RecommendBadge label="자동 연결" />
-    ) : x.id === aiId || scheduleMatchesCategory(draft.category, x.title) ? (
-      <RecommendBadge />
-    ) : null;
-  // 시트 칩: 결제일 일정 + (다른 날이면) 일정 상세에서 들어온 일정·자동 연결된 전날 일정.
+    x.id === autoId || x.id === aiId || scheduleMatchesCategory(draft.category, x.title) ? <RecommendBadge /> : null;
+  // 시트 칩: 결제일 일정 + (다른 날이면) 일정 상세에서 들어온 일정·고른 일정·추천된 전날 일정(새벽 결제).
   const sheetItems = [...dayItems];
-  for (const x of [target, selItem]) if (x && !sheetItems.includes(x)) sheetItems.push(x);
+  const recItems = scheduleItems.filter((x) => x.id === autoId || x.id === aiId);
+  for (const x of [target, selItem, ...recItems]) if (x && !sheetItems.includes(x)) sheetItems.push(x);
   // 편집 모드는 불러온 그대로면 저장할 게 없다. 처음 불러온 draft·일정과 다를 때만 [수정하기]를 켠다.
   const unchanged = !!editing && JSON.stringify(editing.draft) === editing.initial && scheduleSel === linkedScheduleId;
 
@@ -368,6 +373,18 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
 
   const total = preview ? formatKrw(preview.totalKrw) : null;
   const isKrw = draft.currency === 'KRW';
+  const currencyOptions = [...new Set([baseCurrency, 'KRW', readCurrency, draft.currency])].filter((c): c is string => !!c && /^[A-Z]{3}$/.test(c));
+  const rateOf = (c: string) => (c === baseCurrency ? baseFx.fx?.rate : c === readCurrency ? readFx.fx?.rate : fx.fx?.rate) ?? null;
+  const toCurrency = (d: ExpenseDraft, to: string) => switchCurrency(d, to, rateOf(d.currency), rateOf(to));
+  const pickCurrency = (to: string) => {
+    setCurrencyOpen(false);
+    setCurrencyPicked(true);
+    if (to === draft.currency) return;
+    update((d) => toCurrency(d, to));
+    setSplitRev((r) => r + 1);
+    // 환율을 몰라 숫자를 그대로 두면 금액의 뜻이 달라지므로 알린다. 통화를 처음 정하는 경우(인식 실패)는 제외.
+    if (draft.currency && sumOriginal > 0 && toCurrency(draft, to).items === draft.items) toast('환율을 몰라 금액 숫자는 그대로 뒀어요');
+  };
   const pickedDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.paidLocalDate) ? draft.paidLocalDate : null;
   const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(draft.paidLocalDate)
     ? `${Number(draft.paidLocalDate.slice(5, 7))}월 ${Number(draft.paidLocalDate.slice(8, 10))}일`
@@ -457,24 +474,17 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
                   <Badge kind="review" onPress={() => update((d) => ({ ...d, needsReview: false }))} accessibilityLabel="확인 필요 해제" />
                 )}
               </View>
-              {/* 결제 통화를 크게(#1272BF), 원화는 옆에 작게 회색. 원화 결제는 원화만. */}
-              <View style={{ zIndex: 10 }} className="relative flex-row flex-wrap items-center gap-1.5">
+              {/* 결제 통화를 크게(#1272BF) + 오른쪽 끝 통화 버튼, 원화는 아랫줄에 작게 회색(노션 52번). 원화 결제는 원화만. */}
+              <View style={{ zIndex: 10 }} className="relative flex-row items-center gap-1.5">
                 {isKrw ? (
-                  total && (
-                    <Text style={{ fontVariant: ['tabular-nums'] }} className="font-semibold text-22 text-ink">
-                      {total}
-                    </Text>
-                  )
+                  <Text style={{ fontVariant: ['tabular-nums'] }} className="flex-shrink font-semibold text-22 text-ink">
+                    {total ?? formatKrw(0)}
+                  </Text>
                 ) : (
                   <>
-                    <Text style={{ fontVariant: ['tabular-nums'] }} className="font-semibold text-22 text-local">
+                    <Text style={{ fontVariant: ['tabular-nums'] }} className="flex-shrink font-semibold text-22 text-local">
                       {formatForeign(sumOriginal, draft.currency)}
                     </Text>
-                    {total && (
-                      <Text style={{ fontVariant: ['tabular-nums'] }} className="text-sm text-ink-300">
-                        {total}
-                      </Text>
-                    )}
                     {fx.fx && !draft.krwCharged && (
                       <Pressable accessibilityRole="button" accessibilityLabel="환율 근거" onPress={() => setFxTip((v) => !v)} hitSlop={4} className="h-6 w-6 items-center justify-center">
                         <Icon as={InfoCircle} size={16} color={fxTip ? colors.info.DEFAULT : colors.ink[300]} />
@@ -482,9 +492,24 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
                     )}
                   </>
                 )}
-                {!total && fxPending && <Badge kind="pending" />}
+                {currencyOptions.length > 1 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={draft.currency ? `입력 통화 ${draft.currency}, 바꾸기` : '입력 통화 고르기'}
+                    onPress={() => {
+                      // 입력 칸에 커서가 남아 있으면 통화를 바꾼 뒤 다른 칸으로 커서가 튄다.
+                      Keyboard.dismiss();
+                      setCurrencyOpen(true);
+                    }}
+                    hitSlop={8}
+                    className="ml-auto h-7 flex-shrink-0 flex-row items-center gap-0.5 rounded-full bg-muted pl-2.5 pr-2 active:opacity-60"
+                  >
+                    <Text className="font-semibold text-13 text-ink">{draft.currency || '통화 선택'}</Text>
+                    <Icon as={NavArrowDown} size={14} color={colors.ink[500]} />
+                  </Pressable>
+                )}
                 {/* 환율 근거는 금액 줄 아래에 떠서 아래 내용을 밀지 않는다(시안). */}
-                {fxTip && fx.fx && !draft.krwCharged && (
+                {!isKrw && fxTip && fx.fx && !draft.krwCharged && (
                   <View
                     style={{ boxShadow: '0 8px 20px -10px rgba(18,168,119,.35)', elevation: 4 }}
                     className="absolute left-0 top-full mt-1 rounded-badge bg-info-bg px-2.5 py-2"
@@ -495,6 +520,16 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
                   </View>
                 )}
               </View>
+              {!isKrw && !!total && (
+                <Text style={{ fontVariant: ['tabular-nums'] }} className="text-13 text-ink-300">
+                  {total}
+                </Text>
+              )}
+              {!total && fxPending && (
+                <View className="flex-row">
+                  <Badge kind="pending" />
+                </View>
+              )}
               <Pressable accessibilityRole="button" accessibilityLabel="결제일" onPress={() => setDateOpen(true)} hitSlop={6} className="mt-0.5 flex-row items-center gap-1 self-start">
                 <Icon as={Calendar} size={14} color={colors.ink[500]} />
                 <Text className={`text-13 ${pickedDate ? 'text-ink-500' : 'text-ink-300'}`}>{pickedDate ? shortDate(pickedDate) : '날짜 선택'}</Text>
@@ -568,7 +603,11 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
             ))}
             <Pressable
               accessibilityRole="button"
-              onPress={() => update((d) => addItem(d, uuidV4))}
+              onPress={() => {
+                const id = uuidV4();
+                update((d) => addItem(d, () => id));
+                setOpenBox(id);
+              }}
               className="h-12 flex-row items-center justify-center gap-1 active:bg-app"
             >
               <Icon as={Plus} size={16} color={colors.primary.text} />
@@ -602,8 +641,8 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
           >
             <Text className="text-15 text-ink-500">연결할 일정</Text>
             <View className="flex-shrink flex-row items-center gap-1.5">
-              <Text numberOfLines={1} className="flex-shrink font-semibold text-15 text-ink">
-                {selItem?.title ?? '일정 없음'}
+              <Text numberOfLines={1} className={`flex-shrink text-15 ${selItem ? 'font-semibold text-ink' : 'text-ink-300'}`}>
+                {selItem?.title ?? '선택 안 함'}
               </Text>
               {!!selItem && badgeOf(selItem)}
               <Icon as={NavArrowRight} size={16} color={colors.ink[300]} />
@@ -678,12 +717,27 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
           setDateOpen(false);
           if (paidLocalDate === draft.paidLocalDate) return;
           // 결제일이 바뀌면 일정 선택값을 초기화한다. 환율은 결제일 키로 다시 불러온다(useFxPreview).
-          update((d) => ({ ...d, paidLocalDate }));
+          // 직접 기록이고 통화를 직접 고른 적이 없으면 기본 통화도 다시 정한다(노션 52번: 여행 시작 전 = 원화).
+          const autoCurrency =
+            !edit && draft.source === 'manual' && !currencyPicked && !!baseCurrency &&
+            draft.currency === defaultCurrency(draft.paidLocalDate, startDate, baseCurrency)
+              ? defaultCurrency(paidLocalDate, startDate, baseCurrency)
+              : draft.currency;
+          update((d) => ({ ...toCurrency(d, autoCurrency), paidLocalDate }));
+          if (autoCurrency !== draft.currency) setSplitRev((r) => r + 1);
           setEntry(null);
           setPickedSchedule(undefined);
           toast(`결제일을 ${shortDate(paidLocalDate)}로 바꿨어요`);
         }}
         onClose={() => setDateOpen(false)}
+      />
+
+      <CurrencySheet
+        visible={currencyOpen}
+        onClose={() => setCurrencyOpen(false)}
+        options={currencyOptions}
+        value={draft.currency}
+        onPick={pickCurrency}
       />
 
       <BottomSheet visible={scheduleOpen} onClose={() => setScheduleOpen(false)} title="어떤 일정에 넣을까요?" subtitle={dateLabel ? `결제일 ${dateLabel}` : undefined}>
@@ -717,7 +771,7 @@ export function ExpenseEditor({ roomId, scheduleId, edit, version, linkedSchedul
             className={`h-9 flex-row items-center gap-[5px] rounded-full border px-3 ${scheduleSel === null ? 'border-primary-text bg-sky-50' : 'border-line bg-white'}`}
           >
             {scheduleSel === null && <Icon as={Check} size={14} color={colors.primary.text} />}
-            <Text className={`font-semibold text-sm ${scheduleSel === null ? 'text-primary-text' : 'text-ink'}`}>일정 없음</Text>
+            <Text className={`font-semibold text-sm ${scheduleSel === null ? 'text-primary-text' : 'text-ink'}`}>선택 안 함</Text>
           </Pressable>
         </View>
       </BottomSheet>

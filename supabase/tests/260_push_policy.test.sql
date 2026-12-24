@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(28);
 
 -- 푸시 알림 정책(노션 44번): 문구·대상·딥링크·카테고리 설정·'내 행동은 나에게 알리지 않음'.
 -- 발송은 pg_net 큐(net.http_request_queue)에 들어간 본문으로 확인한다.
@@ -189,6 +189,26 @@ select ok(not exists (select 1 from unnest(pg_temp.sent()) x where x like '%공�
 update public.profiles set push_enabled = false where id = pg_temp.uid('b');
 select pg_temp.exp('a', '야식', '[{"name":"라멘","amount":4000}]', '{a,b}');
 select is(pg_temp.sent(), '{}'::text[], '알림 받기를 끄면 카테고리와 상관없이 보내지 않는다');
+
+-- ───── 12. 알림 종류(노션 44번 ⑥): 위에서 실제 트리거가 만든 문구 전부의 종류. 금액은 N으로 접는다 ─────
+select is((select array_agg(x order by x collate "C") from
+    (select distinct kind || ' ← ' || regexp_replace(body, '[0-9,]+원', 'N원') as x from public.notifications
+     where kind <> '새 지출' or body like '%이치란%') z),  -- 가게만 다른 새 지출은 하나만 본다
+  array['공금 ← 공금이 N원 부족해요',
+        '댓글 ← 지훈: 잘 먹었어요',
+        '동행 참여 ← 서연님이 참여했어요',
+        '동행 참여 ← 지훈님이 참여했어요',
+        '새 지출 ← 민지님이 이치란 지출을 올렸어요. 내 품목을 확인해 주세요',
+        '새 지출 ← 이치란 지출에 내 몫 N원이 추가됐어요',
+        '송금 확인 ← 민지님이 송금을 확인했어요',
+        '송금 확인 ← 지훈님이 N원을 보냈어요. 확인해 주세요',
+        '예산 ← 예산의 80%를 썼어요',
+        '이 자리 정산 ← 하나님이 이 자리 정산에 참여했어요',
+        '정산 완료 ← 오사카·교토 정산이 끝났어요',
+        '정산 요청 ← 민지님이 정산을 요청했어요 · N원',
+        '지출 삭제 ← 이치란 지출이 삭제돼 내 몫이 바뀌었어요',
+        '지출 수정 ← 도톤보리 지출이 수정돼 내 몫이 바뀌었어요',
+        '지출 수정 ← 이치란 지출이 수정돼 내 몫이 바뀌었어요'], '트리거 문구마다 종류가 맞다');
 
 select * from finish();
 rollback;

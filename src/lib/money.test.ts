@@ -9,6 +9,7 @@ import {
   splitEvenly,
   toKrwPreview,
   formatManwon,
+  fromKrwPreview,
 } from './money';
 
 describe('roundHalfAwayFromZero', () => {
@@ -199,5 +200,12 @@ describe('formatManwon', () => {
   test('반올림은 천원 자리에서 한다', () => {
     expect(formatManwon(44_900)).toBe('4.5만');
     expect(formatManwon(44_400)).toBe('4.4만');
+  });
+});
+
+describe('fromKrwPreview', () => {
+  it('원화를 통화의 최소 단위 정수로 바꾼다(엔은 1엔, 달러는 1센트)', () => {
+    expect(fromKrwPreview(29925, 9.1234, 'JPY')).toEqual({ minor: 3280, scale: 1 });
+    expect(fromKrwPreview(10000, 1390.5, 'USD')).toEqual({ minor: 719, scale: 100 });
   });
 });

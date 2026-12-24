@@ -111,3 +111,14 @@ export type RoomMember = {
    */
   spotOnly: boolean;
 };
+
+// 앱 안 알림 한 줄(노션 44번 ⑦). 서버 _push가 쌓는다. trip은 알림을 보낼 때의 여행 이름이다.
+export type AppNotification = {
+  id: string;
+  category: 'settle' | 'expense' | 'room' | 'budget';
+  trip: string;
+  body: string;
+  path: string;
+  createdAt: string;
+  readAt: string | null;
+};

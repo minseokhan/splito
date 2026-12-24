@@ -1,4 +1,4 @@
-import { NavArrowRight, User, Wallet, WarningTriangle } from 'iconoir-react-native';
+import { User, Wallet, WarningTriangle } from 'iconoir-react-native';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -85,10 +85,9 @@ export function PoolPayToggle({
                 setOffSheet(false);
                 onSetup();
               }}
-              className="h-14 flex-1 flex-row items-center justify-center gap-1 rounded-button bg-primary active:bg-primary-press"
+              className="h-14 flex-1 items-center justify-center rounded-button bg-primary active:bg-primary-press"
             >
               <Text className="font-semibold text-base text-primary-on">공금 지갑 설정하기</Text>
-              <Icon as={NavArrowRight} size={18} color={colors.primary.on} />
             </Pressable>
           </View>
         </View>

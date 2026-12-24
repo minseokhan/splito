@@ -30,6 +30,14 @@ export function toKrwPreview(amountOriginal: number, ratePerUnit: number): numbe
   return Number(n < 0n ? -q : q);
 }
 
+// 원화 → 외화(입력 통화 바꾸기, 노션 52번). 결과는 통화 최소 단위(엔 1, 달러 0.01) 정수 minor이고 금액 = minor / scale.
+export function fromKrwPreview(krw: number, ratePerUnit: number, currency: string): { minor: number; scale: number } {
+  const scale = ZERO_DECIMAL.has(currency) ? 1 : 100;
+  const n = BigInt(krw) * 1_000_000n * BigInt(scale);
+  const d = BigInt(roundHalfAwayFromZero(ratePerUnit * 1e6));
+  return { minor: Number((n * 2n + d) / (2n * d)), scale };
+}
+
 // save_expense의 _allocate_items와 같은 규칙: 몫 floor, 나머지 큰 순, 동점이면 position 순.
 export function allocateLargestRemainder(totalKrw: number, items: { position: number; amount: number }[]): number[] {
   const milli = items.map((i) => BigInt(roundHalfAwayFromZero(i.amount * 1000)));

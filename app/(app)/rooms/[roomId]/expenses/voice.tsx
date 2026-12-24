@@ -20,14 +20,14 @@ import { ItemRow } from '@/components/review/ItemRow';
 import { Perforation, WavyBottom } from '@/components/review/TicketEdge';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
-import { useScheduleItems, useTripBooking } from '@/hooks/useBooking';
+import { useScheduleItems } from '@/hooks/useBooking';
 import { useFxPreview } from '@/hooks/useFxPreview';
 import { usePoolBalance } from '@/hooks/usePool';
 import { useRoom, useRoomMembers } from '@/hooks/useRooms';
 import { addDays, shortDate, tripDayTag } from '@/lib/calendar';
 import { categoryLabel, type CategoryCode } from '@/lib/category';
 import { toUserError, type UserError } from '@/lib/errors';
-import { defaultScheduleId, parseAmountInput, perPersonOriginal, scheduleMatchesCategory, splitLabel } from '@/lib/expenseForm';
+import { parseAmountInput, perPersonOriginal, scheduleMatchesCategory, splitLabel } from '@/lib/expenseForm';
 import { floorDiv, formatKrw } from '@/lib/money';
 import { poolShortage, sumKrw } from '@/lib/pool';
 import { dayIndexOfDate } from '@/lib/schedule';
@@ -63,7 +63,6 @@ export default function VoiceInput() {
   const { data: room } = useRoom(roomId);
   const { data: members } = useRoomMembers(roomId);
   const { data: scheduleItems = [] } = useScheduleItems(roomId);
-  const { data: booking } = useTripBooking(roomId);
   const toast = useToast();
   const qc = useQueryClient();
   const navigation = useNavigation();
@@ -89,7 +88,7 @@ export default function VoiceInput() {
   const [dateOpen, setDateOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [schedOpen, setSchedOpen] = useState(false);
-  // 가게별로 고른 일정. 없으면 기본값 규칙(defaultScheduleId), null = [일정 없음]을 직접 골랐다.
+  // 가게별로 고른 일정. 없으면 '선택 안 함'(일정에서 들어왔으면 그 일정), null = [선택 안 함]을 직접 골랐다.
   const [sched, setSched] = useState<Record<string, string | null>>({});
   const finalText = useRef('');
   const liveText = useRef('');
@@ -248,8 +247,7 @@ export default function VoiceInput() {
   const dayIdx = dayIndexOfDate(date, startDate, endDate);
   const dayItems = tripDayTag(date, startDate, endDate) === '여행 후' ? [] : scheduleItems.filter((x) => x.dayIndex === dayIdx);
   const entry = scheduleItems.find((x) => x.id === scheduleId) ?? null;
-  const schedOf = (store: string) =>
-    store in sched ? sched[store] : defaultScheduleId({ dayItems, entryId: entry?.id ?? null, isPackage: !!booking, paidTime: null });
+  const schedOf = (store: string) => (store in sched ? sched[store] : (entry?.id ?? null));
   const category = cur?.items[0].category ?? 'other';
   const curSched = cur ? schedOf(cur.store) : null;
   const schedItem = scheduleItems.find((x) => x.id === curSched) ?? null;
@@ -427,7 +425,8 @@ export default function VoiceInput() {
                 <ItemRow
                   key={c.key}
                   first={i === 0}
-                  nameOriginal={c.part ? `“${c.part}”` : '직접 추가한 품목'}
+                  // 아무것도 안 채운 품목은 비워 보내 빈 품목 입력 칸으로 열린다(노션 51번).
+                  nameOriginal={c.part ? `“${c.part}”` : c.title || c.amount ? '직접 추가한 품목' : ''}
                   nameKo={c.title}
                   quantity={c.quantity}
                   amountText={c.amount ? String(c.amount) : ''}
@@ -484,8 +483,8 @@ export default function VoiceInput() {
             >
               <Text className="text-15 text-ink-500">연결할 일정</Text>
               <View className="flex-shrink flex-row items-center gap-1.5">
-                <Text numberOfLines={1} className="flex-shrink font-semibold text-15 text-ink">
-                  {schedItem?.title ?? '일정 없음'}
+                <Text numberOfLines={1} className={`flex-shrink text-15 ${schedItem ? 'font-semibold text-ink' : 'text-ink-300'}`}>
+                  {schedItem?.title ?? '선택 안 함'}
                 </Text>
                 {!!schedItem && scheduleMatchesCategory(category, schedItem.title) && <RecommendBadge />}
                 <Icon as={NavArrowRight} size={16} color={colors.ink[300]} />
@@ -558,7 +557,7 @@ export default function VoiceInput() {
             className={`h-9 flex-row items-center gap-[5px] rounded-full border px-3 ${curSched === null ? 'border-primary-text bg-sky-50' : 'border-line bg-white'}`}
           >
             {curSched === null && <Icon as={Check} size={14} color={colors.primary.text} />}
-            <Text className={`font-semibold text-sm ${curSched === null ? 'text-primary-text' : 'text-ink'}`}>일정 없음</Text>
+            <Text className={`font-semibold text-sm ${curSched === null ? 'text-primary-text' : 'text-ink'}`}>선택 안 함</Text>
           </Pressable>
         </View>
       </BottomSheet>

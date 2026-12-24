@@ -11,7 +11,7 @@ import type { ScheduleItem } from '@/lib/schedule';
 import type { SpotExpense, SpotParticipant } from '@/lib/spotSettle';
 import type { BookingInfo } from './hanatour';
 import type { Json, Tables } from '@/types/database';
-import type { BalanceRow, BudgetPlan, ExpenseId, FxSource, Krw, MemberId, MyRoom, MyShare, RoomId, RoomMember, RoomStatus, SaveExpensePayload, TripBudget } from '@/types/domain';
+import type { AppNotification, BalanceRow, BudgetPlan, ExpenseId, FxSource, Krw, MemberId, MyRoom, MyShare, RoomId, RoomMember, RoomStatus, SaveExpensePayload, TripBudget } from '@/types/domain';
 
 import { supabase } from './supabase';
 
@@ -919,5 +919,31 @@ export const api = {
     const patch: Partial<Record<typeof column, boolean>> = {};
     patch[column] = on;
     unwrap(await supabase.from('profiles').update(patch).eq('id', uid));
+  },
+
+  // 알림 목록: 최근 30일, 최신순(노션 44번 ⑦). RLS가 내 것만 돌려준다.
+  async notifications(): Promise<AppNotification[]> {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = unwrap(
+      await supabase
+        .from('notifications')
+        .select('id, category, trip, body, path, created_at, read_at')
+        .gte('created_at', since)
+        .order('created_at', { ascending: false }),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      category: r.category as AppNotification['category'],
+      trip: r.trip,
+      body: r.body,
+      path: r.path,
+      createdAt: r.created_at,
+      readAt: r.read_at,
+    }));
+  },
+
+  // ids가 null이면 내 알림 전부를 읽음으로 바꾼다.
+  async markNotificationsRead(ids: string[] | null): Promise<void> {
+    unwrap(await supabase.rpc('mark_notifications_read', ids ? { p_ids: ids } : {}));
   },
 };

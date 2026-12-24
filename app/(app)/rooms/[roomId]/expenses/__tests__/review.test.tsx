@@ -29,7 +29,6 @@ jest.mock('@/services/api', () => ({
     setExpenseMeta: jest.fn(),
     room: jest.fn(),
     scheduleItems: jest.fn(),
-    tripBooking: jest.fn(),
     feed: jest.fn(),
   },
 }));
@@ -267,9 +266,107 @@ describe('영수증·품목 금액', () => {
   it('새 품목은 품목명 칸이 빈 채로 시작한다', async () => {
     await renderWith(draft());
     await fireEvent.press(await screen.findByRole('button', { name: /품목 추가/ }));
-    await fireEvent.press(screen.getByRole('button', { name: '품목명 입력 품목' }));
     expect(screen.getByLabelText('품목 이름')).toHaveProp('value', '');
     expect(screen.getByLabelText('품목 금액')).toHaveProp('value', '');
+  });
+
+  // 노션 51번
+  it('추가한 빈 품목은 요약 줄 없이 입력 칸으로 열리고, 입력하는 동안 유지되다 [접기]로 접힌다', async () => {
+    await renderWith(draft());
+    await fireEvent.press(await screen.findByRole('button', { name: /품목 추가/ }));
+    expect(screen.queryByRole('button', { name: '품목명 입력 품목' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: '민지' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '삭제' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '접기' })).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('품목 이름'), '교자');
+    await fireEvent.changeText(screen.getByLabelText('품목 금액'), '500');
+    expect(screen.getByLabelText('품목 이름')).toHaveProp('value', '교자');
+    expect(screen.queryByRole('button', { name: '교자 품목' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '접기' }));
+    expect(screen.getByRole('button', { name: '교자 품목' })).toBeOnTheScreen();
+  });
+
+  it('직접 기록의 빈 첫 품목은 처음부터 열려 있다', async () => {
+    const d = draft({ merchant: '' });
+    await renderWith({ ...d, items: [{ ...d.items[0], nameKo: '', amountOriginal: 0 }] });
+    expect(await screen.findByLabelText('품목 이름')).toHaveProp('value', '');
+    expect(screen.getByLabelText('품목 금액')).toHaveProp('value', '');
+  });
+});
+
+// 노션 52번
+describe('입력 통화', () => {
+  const trip = () => {
+    jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: '2026-10-20', end_date: '2026-10-23', base_currency: 'JPY' } as never);
+    jest.mocked(api.scheduleItems).mockResolvedValue([] as never);
+    jest.mocked(api.feed).mockResolvedValue([] as never);
+  };
+  const pickDate = async (name: string) => {
+    await fireEvent.press(screen.getByRole('button', { name: '결제일' }));
+    await fireEvent.press(screen.getByRole('button', { name }));
+    await fireEvent.press(screen.getByRole('button', { name: '선택' }));
+    const outside = screen.queryByRole('button', { name: '이 날짜로' }); // 여행 기간 밖이면 한 번 더 확인한다
+    if (outside) await fireEvent.press(outside);
+  };
+
+  it('[JPY ▾]에서 KRW를 고르면 같은 값의 원화로 바뀌고 환산 줄·환율 버튼이 사라진다', async () => {
+    trip();
+    jest.mocked(api.saveExpense).mockResolvedValueOnce({ id: 'e1', version: 1 });
+    await renderWith(draft());
+    expect(await screen.findByText('29,925원')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '환율 근거' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: '입력 통화 JPY, 바꾸기' }));
+    expect(screen.getByRole('radio', { name: 'JPY 일본 엔' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'KRW 대한민국 원' }));
+    expect(screen.getByRole('button', { name: '입력 통화 KRW, 바꾸기' })).toBeOnTheScreen();
+    expect(screen.queryByText('¥3,280')).toBeNull();
+    expect(screen.getAllByText('29,925원')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '환율 근거' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: '라멘 품목' }));
+    expect(screen.getByText('₩')).toBeOnTheScreen();
+    expect(screen.getByLabelText('품목 금액')).toHaveProp('value', '18,247');
+    await fireEvent.press(screen.getByRole('button', { name: /기록하기$/ }));
+    await waitFor(() => expect(api.saveExpense).toHaveBeenCalledWith(expect.objectContaining({ currency: 'KRW', krw_charged: null }), null));
+  });
+
+  it('직접 기록은 결제일을 여행 시작 전으로 바꾸면 KRW, 여행 중으로 되돌리면 방 통화가 된다', async () => {
+    trip();
+    await renderWith(draft());
+    await screen.findByText('29,925원');
+    await pickDate('2026년 10월 15일 (목)');
+    expect(screen.getByRole('button', { name: '입력 통화 KRW, 바꾸기' })).toBeOnTheScreen();
+    await pickDate('2026년 10월 21일 (수)');
+    expect(screen.getByRole('button', { name: '입력 통화 JPY, 바꾸기' })).toBeOnTheScreen();
+  });
+
+  it('영수증이면 결제일을 바꿔도 통화는 그대로다', async () => {
+    trip();
+    await renderWith(draft({ source: 'receipt' }));
+    await screen.findByText('29,925원');
+    await pickDate('2026년 10월 15일 (목)');
+    expect(screen.getByText('10.15 (목)')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '입력 통화 JPY, 바꾸기' })).toBeOnTheScreen();
+  });
+
+  it('통화를 직접 골랐으면 결제일을 바꿔도 통화는 그대로다', async () => {
+    trip();
+    await renderWith(draft());
+    await screen.findByText('29,925원');
+    for (const name of ['KRW 대한민국 원', 'JPY 일본 엔']) {
+      await fireEvent.press(screen.getByRole('button', { name: /^입력 통화/ }));
+      await fireEvent.press(screen.getByRole('radio', { name }));
+    }
+    expect(screen.getByText('¥3,280')).toBeOnTheScreen();
+    await pickDate('2026년 10월 15일 (목)');
+    expect(screen.getByText('10.15 (목)')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '입력 통화 JPY, 바꾸기' })).toBeOnTheScreen();
+  });
+
+  it('방 통화도 원화면 통화 버튼이 없다', async () => {
+    jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: null, end_date: null, base_currency: 'KRW' } as never);
+    await renderWith(draft({ currency: 'KRW' }));
+    await screen.findByDisplayValue('이치란');
+    expect(screen.queryByRole('button', { name: /^입력 통화/ })).toBeNull();
   });
 });
 
@@ -376,14 +473,13 @@ describe('편집 모드', () => {
     expect(mockToast).toHaveBeenCalledWith('지출을 수정했어요');
   });
 
-  // 앱 검토: 상세에서 결제일을 여행 중 다른 날로 바꾸면 그 날짜로 저장되고, 옛 날의 일정 연결은 새 날 기준으로 바뀐다.
-  it('결제일을 바꿔 저장하면 고른 날짜 그대로 저장하고 일정 연결도 새 날 기준으로 바꾼다', async () => {
+  // 앱 검토: 상세에서 결제일을 여행 중 다른 날로 바꾸면 그 날짜로 저장되고, 옛 날의 일정 연결은 '선택 안 함'으로 풀린다(노션 46번).
+  it('결제일을 바꿔 저장하면 고른 날짜 그대로 저장하고 옛 날의 일정 연결은 푼다', async () => {
     const sch = (id: string, dayIndex: number, title: string) => ({
       id, dayIndex, startTime: null, position: 0, title, includes: [], excludes: [], optional: false, estAmount: null, edited: false,
     });
     jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: '2026-10-20', end_date: '2026-10-23', base_currency: 'JPY' } as never);
     jest.mocked(api.scheduleItems).mockResolvedValue([sch('s2', 2, '오사카성'), sch('s3', 3, '교토 투어')] as never);
-    jest.mocked(api.tripBooking).mockResolvedValue(null as never);
     jest.mocked(api.feed).mockResolvedValue([] as never);
     jest.mocked(api.expensePayload).mockResolvedValue({ payload: toSavePayload(draft(), 'm1', ['m1', 'm2']), version: 3 });
     jest.mocked(api.saveExpense).mockResolvedValueOnce({ id: 'e1', version: 4 });
@@ -393,16 +489,16 @@ describe('편집 모드', () => {
     await fireEvent.press(screen.getByRole('button', { name: '2026년 10월 22일 (목)' }));
     expect(screen.getByText('10.22 (목) · 3일차')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: '선택' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/교토 투어/));
+    await waitFor(() => expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/선택 안 함/));
     await fireEvent.press(screen.getByRole('button', { name: '수정하기' }));
 
     await waitFor(() => expect(router.back).toHaveBeenCalled());
     expect(api.saveExpense).toHaveBeenCalledWith(expect.objectContaining({ paid_local_date: '2026-10-22' }), 3);
-    expect(api.setExpenseMeta).toHaveBeenCalledWith({ expenseId: 'e1', scheduleId: 's3' });
+    expect(api.setExpenseMeta).toHaveBeenCalledWith({ expenseId: 'e1', scheduleId: null });
   });
 });
 
-// 노션 40번(카테고리 ✦ 추천)·45번(지출-일정 자동 연결)
+// 노션 40번(카테고리 ✦ 추천)·46번(연결할 일정은 직접 고른다)
 describe('연결할 일정 배지', () => {
   const sch = (id: string, dayIndex: number, title: string) => ({
     id, dayIndex, startTime: null, position: 0, title, includes: [], excludes: [], optional: false, estAmount: null, edited: false,
@@ -410,30 +506,46 @@ describe('연결할 일정 배지', () => {
   const withTrip = (items: ReturnType<typeof sch>[], feed: { scheduleId: string | null }[] = []) => {
     jest.mocked(api.room).mockResolvedValue({ id: 'r1', start_date: '2026-10-20', end_date: '2026-10-23', base_currency: 'JPY' } as never);
     jest.mocked(api.scheduleItems).mockResolvedValue(items as never);
-    jest.mocked(api.tripBooking).mockResolvedValue(null as never);
     jest.mocked(api.feed).mockResolvedValue(feed as never);
   };
   const row = () => screen.findByRole('button', { name: '일정 고르기' });
 
-  it('가게 이름이 결제일 일정 이름과 맞으면 자동 선택하고 ✦ 자동 연결을 단다', async () => {
+  const chip = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
+
+  it('가게 이름이 결제일 일정과 맞아도 기본은 선택 안 함이고, 시트에 ✦ 추천만 단다', async () => {
     withTrip([sch('s1', 2, '이치란 라멘 도톤보리점'), sch('s2', 2, '오사카성'), sch('s0', 1, '이치란 라멘')]);
     await renderWith(draft({ merchant: '이치란' }));
-    await waitFor(async () => expect(await row()).toHaveTextContent(/이치란 라멘 도톤보리점.*자동 연결/));
+    await fireEvent.press(await row());
+    await waitFor(() => expect(chip('도톤보리점')).toHaveTextContent(/추천/));
+    expect(chip('선택 안 함')).toBeSelected();
+    expect(await row()).toHaveTextContent(/선택 안 함/);
+    await fireEvent.press(chip('도톤보리점'));
+    expect(await row()).toHaveTextContent(/이치란 라멘 도톤보리점.*추천/);
   });
 
-  it('같은 날 같은 가게가 2개면 아직 지출이 안 붙은 일정을 고른다', async () => {
+  it('그날 일정이 하나뿐이어도 고르지 않고, 일정에서 들어왔으면 그 일정이 골라져 있다', async () => {
+    withTrip([sch('s2', 2, '오사카성')]);
+    await renderWith(draft(), [], <ExpenseEditor roomId="r1" scheduleId="s2" />);
+    await waitFor(async () => expect(await row()).toHaveTextContent(/오사카성/));
+    await screen.unmount();
+    await renderWith(draft());
+    expect(await row()).toHaveTextContent(/선택 안 함/);
+  });
+
+  it('같은 날 같은 가게가 2개면 아직 지출이 안 붙은 일정을 추천한다', async () => {
     withTrip([sch('s1', 2, '이치란 라멘'), sch('s3', 2, '이치란 라멘 2차')], [{ scheduleId: 's1' }]);
     await renderWith(draft({ merchant: '이치란' }));
-    await waitFor(async () => expect(await row()).toHaveTextContent(/이치란 라멘 2차.*자동 연결/));
+    await fireEvent.press(await row());
+    await waitFor(() => expect(chip('이치란 라멘 2차')).toHaveTextContent(/추천/));
+    expect(screen.getAllByText('추천')).toHaveLength(1);
   });
 
   it('AI가 고른 일정은 자동 선택 없이 시트 칩에 ✦ 추천, 카테고리를 바꾸면 추천이 바로 다시 계산된다', async () => {
     withTrip([sch('s1', 2, '一蘭 本店'), sch('s2', 2, '오사카성'), sch('s4', 2, '호텔 석식 뷔페')]);
     await renderWith(draft({ merchant: '이치란', aiResult: { schedule_hint: '一蘭 本店' } }));
     await fireEvent.press(await row());
-    const chip = (name: string) => screen.getByRole('radio', { name: new RegExp(name) });
     await waitFor(() => expect(chip('一蘭 本店')).toBeOnTheScreen());
-    expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/일정 없음/);
+    expect(screen.getByRole('button', { name: '일정 고르기' })).toHaveTextContent(/선택 안 함/);
     expect(chip('一蘭 本店')).toHaveTextContent(/추천/);
     expect(chip('오사카성')).not.toHaveTextContent(/추천/);
     expect(chip('호텔 석식 뷔페')).not.toHaveTextContent(/추천/);

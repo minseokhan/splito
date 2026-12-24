@@ -1,6 +1,7 @@
 import {
   addItem,
-  defaultScheduleId,
+  defaultCurrency,
+  switchCurrency,
   scheduleMatchesCategory,
   pickScheduleByName,
   draftFromExpense,
@@ -500,24 +501,69 @@ describe('splitLabel', () => {
   });
 });
 
-describe('defaultScheduleId', () => {
-  const s = (id: string, startTime: string | null) => ({ id, startTime, title: id });
-  it('일정 상세에서 들어오면 그 일정', () => {
-    expect(defaultScheduleId({ dayItems: [s('a', '09:00')], entryId: 'x', isPackage: false, paidTime: null })).toBe('x');
+// 노션 52번: 입력 통화
+describe('defaultCurrency', () => {
+  it('결제일이 여행 시작 전이면 원화, 시작일부터는 방 통화', () => {
+    expect(defaultCurrency('2026-10-19', '2026-10-20', 'JPY')).toBe('KRW');
+    expect(defaultCurrency('2026-10-20', '2026-10-20', 'JPY')).toBe('JPY');
+    expect(defaultCurrency('2026-11-30', '2026-10-20', 'JPY')).toBe('JPY');
   });
-  it('그날 일정이 없으면 일정 없음', () => {
-    expect(defaultScheduleId({ dayItems: [], entryId: null, isPackage: true, paidTime: '10:00' })).toBeNull();
+  it('시작일이 없으면 방 통화', () => {
+    expect(defaultCurrency('2026-10-19', null, 'JPY')).toBe('JPY');
   });
-  it('패키지는 결제 시각과 가장 가까운 일정', () => {
-    const items = [s('a', '09:00'), s('b', '12:00'), s('c', '18:30')];
-    expect(defaultScheduleId({ dayItems: items, entryId: null, isPackage: true, paidTime: '13:10' })).toBe('b');
-    expect(defaultScheduleId({ dayItems: items, entryId: null, isPackage: true, paidTime: '17:00' })).toBe('c');
-    expect(defaultScheduleId({ dayItems: items, entryId: null, isPackage: true, paidTime: null })).toBe('a');
-    expect(defaultScheduleId({ dayItems: [s('x', null), s('b', '12:00')], entryId: null, isPackage: true, paidTime: '09:00' })).toBe('b');
+});
+
+describe('switchCurrency', () => {
+  const make = (currency: string, amounts: number[], over: Partial<ExpenseDraft> = {}): ExpenseDraft => {
+    let d = emptyDraft({ ...ctx(), currency });
+    while (d.items.length < amounts.length) d = addItem(d, () => `x${d.items.length}`);
+    return { ...d, items: d.items.map((it, i) => ({ ...it, amountOriginal: amounts[i] })), ...over };
+  };
+  const amounts = (d: ExpenseDraft) => d.items.map((it) => it.amountOriginal);
+
+  it('외화 → 원화: 화면에 보이던 원화 배분이 그대로 품목 금액이 된다', () => {
+    const d = make('JPY', [2000, 1280]);
+    const next = switchCurrency(d, 'KRW', 9.1234, null);
+    expect(next.currency).toBe('KRW');
+    expect(amounts(next)).toEqual(previewKrw(d, 9.1234)!.boxKrw);
+    expect(amounts(next).reduce((a, b) => a + b, 0)).toBe(29925);
   });
-  it('자유여행은 일정 없음, 그날 일정이 1개면 그 일정', () => {
-    expect(defaultScheduleId({ dayItems: [s('a', '09:00'), s('b', '12:00')], entryId: null, isPackage: false, paidTime: '12:00' })).toBeNull();
-    expect(defaultScheduleId({ dayItems: [s('a', '09:00')], entryId: null, isPackage: false, paidTime: null })).toBe('a');
+  it('원화 → 외화: 통화의 최소 단위로 맞추고 품목 합이 총액과 같다', () => {
+    expect(amounts(switchCurrency(make('KRW', [18247, 11678]), 'JPY', null, 9.1234))).toEqual([2000, 1280]);
+    expect(amounts(switchCurrency(make('KRW', [10000]), 'USD', null, 1390.5))).toEqual([7.19]);
+    expect(amounts(switchCurrency(make('KRW', [1000, 1000, 1000]), 'JPY', null, 9)).reduce((a, b) => a + b, 0)).toBe(333);
+  });
+  it('외화 → 다른 외화는 원화를 거친다', () => {
+    expect(amounts(switchCurrency(make('USD', [10]), 'JPY', 1400, 10))).toEqual([1400]);
+  });
+  it('할인(음수) 품목도 부호를 지킨다', () => {
+    expect(amounts(switchCurrency(make('JPY', [1000, -100]), 'KRW', 10, null))).toEqual([10000, -1000]);
+  });
+  it('환율을 모르거나 금액이 비어 있으면 숫자는 그대로, 통화만 바꾼다', () => {
+    expect(switchCurrency(make('JPY', [3280]), 'KRW', null, null)).toMatchObject({ currency: 'KRW', items: [{ amountOriginal: 3280 }] });
+    expect(switchCurrency(make('KRW', [3280]), 'JPY', null, null)).toMatchObject({ currency: 'JPY', items: [{ amountOriginal: 3280 }] });
+    expect(switchCurrency(make('JPY', [0]), 'KRW', 9, null)).toMatchObject({ currency: 'KRW', items: [{ amountOriginal: 0 }] });
+  });
+  it('승인 문자 청구액이 있으면 그 금액으로 바꾸고, 원화가 되면 청구액은 비운다', () => {
+    const next = switchCurrency(make('JPY', [3280], { krwCharged: 30100 }), 'KRW', null, null);
+    expect(amounts(next)).toEqual([30100]);
+    expect(next.krwCharged).toBeNull();
+  });
+  it('통화를 못 읽은 영수증에 외화를 정하면 청구액이 있어도 읽은 숫자를 지킨다', () => {
+    expect(switchCurrency(make('', [3280], { krwCharged: 30100 }), 'JPY', null, 9)).toMatchObject({
+      currency: 'JPY', krwCharged: 30100, items: [{ amountOriginal: 3280 }],
+    });
+  });
+  it('쪼갠 품목은 바꾼 뒤에도 같은 값으로 합쳐진다', () => {
+    const d = make('JPY', [3000]);
+    const split = splitItem({ ...d, items: [{ ...d.items[0], quantity: 3 }] }, d.items[0].id, ids());
+    const next = switchCurrency(split, 'KRW', 9.1234, null);
+    const merged = mergeSplit(next, next.items[0].id);
+    expect(amounts(merged)).toEqual([27370]);
+  });
+  it('같은 통화면 그대로', () => {
+    const d = make('JPY', [3280]);
+    expect(switchCurrency(d, 'JPY', 9, 9)).toBe(d);
   });
 });
 
