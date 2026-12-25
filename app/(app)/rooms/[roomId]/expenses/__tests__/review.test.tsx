@@ -15,7 +15,7 @@ jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useLocalSearchPar
 jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } } }) }));
 jest.mock('@/services/storage', () => ({ copyReceipt: jest.fn(), signedUrl: jest.fn() }));
 const mockToast = jest.fn();
-jest.mock('@/components/Toast', () => ({ useToast: () => mockToast }));
+jest.mock('@/components/Toast', () => ({ useToast: () => mockToast, ToastLayer: () => null }));
 jest.mock('@/services/drafts', () => ({ loadDraft: jest.fn(), saveDraft: jest.fn(), clearDraft: jest.fn() }));
 jest.mock('@/services/api', () => ({
   api: {

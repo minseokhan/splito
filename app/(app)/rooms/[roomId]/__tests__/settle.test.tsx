@@ -12,7 +12,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ roomId: 'r1' }),
 }));
 jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } } }) }));
-jest.mock('@/components/Toast', () => ({ useToast: () => jest.fn() }));
+jest.mock('@/components/Toast', () => ({ useToast: () => jest.fn(), ToastLayer: () => null }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 jest.mock('@/services/api', () => ({

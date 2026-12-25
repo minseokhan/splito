@@ -3,6 +3,8 @@ import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import Animated, { Easing, SlideInDown, SlideOutDown, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ToastLayer } from './Toast';
+
 type Props = { visible: boolean; onClose: () => void; children: ReactNode; title?: string; subtitle?: string };
 
 // 시안: 시트 320ms cubic-bezier(0.2,0.8,0.2,1), 바운스 없음.
@@ -63,6 +65,7 @@ export function BottomSheet({ visible, onClose, children, title, subtitle }: Pro
             </Animated.View>
           )}
         </Animated.View>
+        <ToastLayer />
       </View>
     </Modal>
   );
