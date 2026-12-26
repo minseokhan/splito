@@ -2,13 +2,13 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { requireOptionalNativeModule } from 'expo';
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { KakaoSymbol } from '@/components/Logo';
 import { toUserError } from '@/lib/errors';
-import { signInAsTestUser, signInWithProvider, TEST_USERS } from '@/services/auth';
+import { signInAsTestUser, signInWithApple, signInWithProvider, TEST_USERS } from '@/services/auth';
 import { colors } from '@/theme/tokens';
 
 // 클로드 디자인 1a 로그인 화면. 이미지는 캔버스 assets/brand/splito_*_only.png를 3배로 줄인 것이다.
@@ -126,15 +126,16 @@ export default function Login() {
                 <Path d="M16.3 12.8 7.4 0H0v24h7.7V11.2L16.6 24H24V0h-7.7z" fill={colors.primary.on} />
               </Svg>
             </SnsButton>
-            {/* Apple 로그인은 아직 없다(무료 개발자 계정은 Sign in with Apple 권한을 못 쓴다). 버튼만 둔다. */}
-            <SnsButton label="Apple로 시작하기" box="bg-apple" spinner={colors.primary.on} busy={false} disabled={!!busy} onPress={() => setError('Apple 로그인은 준비 중이에요')}>
-              <Svg width={22} height={22} viewBox="0 0 24 24">
-                <Path
-                  d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
-                  fill={colors.primary.on}
-                />
-              </Svg>
-            </SnsButton>
+            {Platform.OS === 'ios' && (
+              <SnsButton label="Apple로 시작하기" box="bg-apple" spinner={colors.primary.on} busy={busy === 'apple'} disabled={!!busy} onPress={() => run('apple', signInWithApple)}>
+                <Svg width={22} height={22} viewBox="0 0 24 24">
+                  <Path
+                    d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"
+                    fill={colors.primary.on}
+                  />
+                </Svg>
+              </SnsButton>
+            )}
           </View>
           <Text className="text-center text-xs text-ink-300">계속하면 이용약관 및 개인정보처리방침에 동의하게 됩니다.</Text>
           {/* dev 빌드 전용: 다른 참여자 화면을 확인하기 위한 테스트 계정 로그인. 릴리스 번들에서는 사라진다. */}
