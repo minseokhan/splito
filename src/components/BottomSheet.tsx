@@ -19,7 +19,7 @@ export const afterSheet = (open: () => void) => setTimeout(open, EXIT_MS + 150);
 // 실기기에서 autoFocus 시트가 키보드에 통째로 가려졌다(2026-11-20·21 재현). 시트 바닥 여백(홈 인디케이터 + 16)은
 // 키보드 밑으로 들어가 키보드 둥근 모서리 사이 틈을 흰색으로 메운다. Android는 들어올리지 않는다(기존 동작).
 // ponytail: useAnimatedKeyboard는 reanimated에서 deprecated — keyboard-controller를 들이면 그쪽으로 옮긴다.
-const useLift =
+export const useLift =
   Platform.OS === 'ios'
     ? (bottomInset: number) => {
         const kb = useAnimatedKeyboard();
