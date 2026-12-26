@@ -59,15 +59,21 @@ import { eventText, mergeActivity } from '@/lib/activity';
 import { CATEGORIES, categoryLabel, type CategoryCode } from '@/lib/category';
 import { currencyFlag } from '@/lib/flag';
 import { formatForeign } from '@/lib/money';
-import { buildScheduleDays, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
+import { buildScheduleDays, dayKeyOfIndex, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
 import { spotBadgeText, spotProgress, spotStage, spotStatusText, spotTotals, type SpotStage } from '@/lib/spotSettle';
-import { buildTripDays, dateTab, filterByCategory } from '@/lib/tripDays';
+import { buildTripDays, dateTab, entryDate, filterByCategory } from '@/lib/tripDays';
 import type { FeedRow } from '@/services/api';
 import type { RoomMember } from '@/types/domain';
 import { colors } from '@/theme/tokens';
 
 // Modal 두 개를 연달아 띄우면 iOS가 뒤의 것을 무시한다. 팝오버가 닫히는 시간만큼 미룬다.
 const AFTER_POPOVER_MS = 300;
+
+// 기기 현지 날짜.
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export default function RoomHome() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
@@ -597,7 +603,7 @@ export default function RoomHome() {
       {/* 지출 올리기: 오른쪽 아래 떠 있는 알약 버튼(오른쪽 20 · 높이 52 · 좌우 20 · 16/600 · 아이콘 20). 스크롤해도 그대로 있다. */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId } })}
+        onPress={() => router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, date: entryDate(activeTab, localToday()) } })}
         className="absolute right-5 h-[52px] flex-row items-center gap-1.5 rounded-full bg-primary px-5 active:bg-primary-press"
         style={{
           zIndex: 5,
@@ -653,7 +659,8 @@ export default function RoomHome() {
         onAddExpense={() => {
           const id = detailId;
           setDetailId(null);
-          if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id } });
+          const date = entryDate(dayKeyOfIndex(detailDay?.dayIndex ?? 0, room.startDate), localToday());
+          if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id, date } });
         }}
       />
 

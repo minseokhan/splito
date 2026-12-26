@@ -1,5 +1,5 @@
 import type { FeedSection } from './feed';
-import { buildTripDays, dateTab, dayCaption, filterByCategory, md } from './tripDays';
+import { entryDate, buildTripDays, dateTab, dayCaption, filterByCategory, md } from './tripDays';
 
 describe('buildTripDays', () => {
   it('전체 기간 + 여행 전 + 기간의 각 날짜, 날짜 칸은 N일차 · M.D', () => {
@@ -96,5 +96,14 @@ describe('md', () => {
   it('YYYY-MM-DD → M.D', () => {
     expect(md('2025-10-20')).toBe('10.20');
     expect(md('2026-01-02')).toBe('1.2');
+  });
+});
+
+describe('entryDate — 보고 있던 날짜를 새 지출의 결제일로', () => {
+  it('지난 날짜·오늘·내일은 그 날짜로 시작한다', () => {
+    for (const d of ['2026-12-21', '2026-12-25', '2026-12-26']) expect(entryDate(d, '2026-12-25')).toBe(d);
+  });
+  it('전체·여행 전·모레 이후는 정하지 않는다(= 오늘)', () => {
+    for (const d of ['all', 'pre-trip', '2026-12-27']) expect(entryDate(d, '2026-12-25')).toBeUndefined();
   });
 });

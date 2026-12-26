@@ -58,7 +58,7 @@ function localToday(): string {
 
 export default function VoiceInput() {
   const topInset = useSafeAreaInsets().top;
-  const { roomId, scheduleId } = useLocalSearchParams<{ roomId: string; scheduleId?: string }>();
+  const { roomId, scheduleId, date: entryDate } = useLocalSearchParams<{ roomId: string; scheduleId?: string; date?: string }>();
   const { session, profile, refreshProfile } = useAuth();
   const { data: room } = useRoom(roomId);
   const { data: members } = useRoomMembers(roomId);
@@ -77,7 +77,7 @@ export default function VoiceInput() {
   const [noticeDone, setNoticeDone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pool, setPool] = useState(false);
-  const [date, setDate] = useState(localToday);
+  const [date, setDate] = useState(entryDate ?? localToday());
   // 공금 잔액(원)과 비교할 이번 기록의 원화 합계. 외화는 결제일 환율로 환산한다(노션 39번).
   const poolBalance = usePoolBalance(roomId);
   // ponytail: 외화는 처음 나온 한 통화만 환산한다. 두 외화가 섞이면 경고를 띄우지 않는다.
@@ -293,7 +293,7 @@ export default function VoiceInput() {
     await refreshProfile().catch(() => undefined);
   };
   const toManual = () =>
-    router.replace({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, method: 'manual', ...(scheduleId ? { scheduleId } : {}) } });
+    router.replace({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, method: 'manual', date, ...(scheduleId ? { scheduleId } : {}) } });
 
   const rec = mic === 'rec';
   const parsing = mic === 'parsing';
