@@ -70,6 +70,10 @@ export function ItemRow(p: Props) {
   const allOn = !p.people.some((m) => m.on);
   const selected = allOn ? p.people : p.people.filter((m) => m.on);
 
+  // iOS 입력칸은 처음 글자 폭에서 넓어지지 않아 금액이 길어지면 잘린다. 글자 수로 폭을 잡아 준다.
+  // ponytail: 15px 숫자 한 칸 ≈ 9.4, 쉼표 ≈ 4라 쉼표가 붙는 금액은 9로 넉넉하다. 글꼴 크기를 바꾸면 같이 고친다.
+  const amountStyle = [TABULAR, { minWidth: Math.max(40, amount.length * 9) }];
+
   const changeAmount = (v: string) => {
     const t = formatAmountInput(v);
     setAmount(t);
@@ -137,8 +141,8 @@ export function ItemRow(p: Props) {
                     placeholder="금액 입력"
                     keyboardType="numbers-and-punctuation"
                     accessibilityLabel="품목 금액"
-                    style={TABULAR}
-                    className={`min-w-[40px] p-0 text-right font-semibold text-input-15 ${mainCls}`}
+                    style={amountStyle}
+                    className={`p-0 text-right font-semibold text-input-15 ${mainCls}`}
                   />
                 </View>
               ) : (
@@ -182,7 +186,7 @@ export function ItemRow(p: Props) {
                 accessibilityLabel="품목 이름"
                 className="h-11 min-w-0 flex-1 rounded-input border border-line bg-white px-3 font-semibold text-input-15 text-ink focus:border-primary-text"
               />
-              <View className="h-11 w-[120px] flex-row items-center rounded-input border border-line bg-white px-3">
+              <View className="h-11 min-w-[120px] flex-row items-center rounded-input border border-line bg-white px-3">
                 <Text style={TABULAR} className="text-sm text-ink-500">{prefix}</Text>
                 <Input
                   value={amount}
@@ -190,8 +194,8 @@ export function ItemRow(p: Props) {
                   placeholder="금액 입력"
                   keyboardType="numbers-and-punctuation"
                   accessibilityLabel="품목 금액"
-                  style={TABULAR}
-                  className={`min-w-0 flex-1 p-0 text-right font-semibold text-input-15 ${mainCls}`}
+                  style={amountStyle}
+                  className={`flex-1 p-0 text-right font-semibold text-input-15 ${mainCls}`}
                 />
               </View>
             </View>
