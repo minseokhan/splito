@@ -55,12 +55,8 @@ const MeGlyph = () => (
   </Svg>
 );
 
-// 첫 이용자 홈의 종·프로필 상자(노션 48번): 44×44 흰 배경.
-const BOXED = 'h-11 w-11 items-center justify-center rounded-[14px] bg-white active:opacity-80'; // TODO(token): 둥글기 14
-const BOXED_SHADOW = { boxShadow: '0 2px 8px -4px rgba(23,32,58,.15)' };
-
 // 상단: 워드마크 34(노션 30번) / 오른쪽 + · 알림 · 프로필(47번: 보이는 간격 약 22로 통일, 종·사람 터치 40×44).
-// first = 첫 이용자(48번): [+] 없이 흰 상자 두 개.
+// first = 첫 이용자(48번): [+] 없이 종·프로필만.
 function Header({ first = false }: { first?: boolean }) {
   const unread = useHasUnread();
   const plain = 'h-11 w-10 items-center justify-center active:opacity-80';
@@ -82,8 +78,8 @@ function Header({ first = false }: { first?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel={unread ? '알림, 안 읽은 알림 있음' : '알림'}
           onPress={() => router.push('/notifications')}
-          style={first ? BOXED_SHADOW : { marginLeft: 12 }}
-          className={first ? BOXED : plain}
+          style={{ marginLeft: 12 }}
+          className={plain}
         >
           <BellGlyph />
           {/* 8px 점 + 흰 테두리 2px → 바깥 12px. 점 기준 위 9 · 오른쪽 8 */}
@@ -93,8 +89,7 @@ function Header({ first = false }: { first?: boolean }) {
           accessibilityRole="button"
           accessibilityLabel="내 정보"
           onPress={() => router.push('/settings')}
-          style={first ? [BOXED_SHADOW, { marginLeft: 10 }] : undefined}
-          className={first ? BOXED : plain}
+          className={plain}
         >
           <MeGlyph />
         </Pressable>
@@ -169,7 +164,7 @@ function FirstHome({ nickname }: { nickname?: string | null }) {
         accessibilityRole="button"
         accessibilityLabel="초대받은 여행이 있나요? 참여 코드 입력"
         onPress={goJoin}
-        className="-mx-2 flex-row items-center gap-3.5 rounded-[24px] bg-white py-[18px] pl-5 pr-[18px] active:bg-app"
+        className="-mx-2 flex-row items-center gap-3.5 rounded-[24px] border border-line bg-white py-[18px] pl-5 pr-[18px] active:bg-app"
         style={{ boxShadow: '0 10px 24px -18px rgba(23,32,58,.35)' }}
       >
         <View className="h-11 w-11 items-center justify-center rounded-[14px] bg-mint-50">
@@ -339,18 +334,15 @@ export default function Home() {
   // 첫 이용자(여행 0개, 노션 48번)
   if (rooms && rooms.length === 0) {
     return (
-      <View className="flex-1">
-        <Gradient id="homeBg" x2={0} stops={['#F5F7FB', '#E9EEF6']} />
-        <SafeAreaView edges={['top']} className="flex-1">
-          <ScrollView
-            contentContainerStyle={{ paddingTop: 10, paddingHorizontal: PAD, paddingBottom: 40, gap: 16 }}
-            refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
-          >
-            <Header first />
-            <FirstHome nickname={profile?.nickname} />
-          </ScrollView>
-        </SafeAreaView>
-      </View>
+      <SafeAreaView edges={['top']} className="flex-1 bg-white">
+        <ScrollView
+          contentContainerStyle={{ paddingTop: 10, paddingHorizontal: PAD, paddingBottom: 40, gap: 16 }}
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        >
+          <Header first />
+          <FirstHome nickname={profile?.nickname} />
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 

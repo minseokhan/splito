@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- 푸시 알림 정책(노션 44번): 문구·대상·딥링크·카테고리 설정·'내 행동은 나에게 알리지 않음'.
 -- 발송은 pg_net 큐(net.http_request_queue)에 들어간 본문으로 확인한다.
@@ -146,11 +146,12 @@ select pg_temp.sent();
 select set_config('t.spot', public.open_spot_settle(current_setting('t.s')::uuid) ->> 'id', true);
 select public.send_spot_settle(current_setting('t.spot')::uuid, array[current_setting('t.e3')::uuid],
   array[pg_temp.m('a'), pg_temp.m('b')]);
+select ok('/rooms/' || pg_temp.r() || '/settle' = any (pg_temp.paths()), '이 자리 정산 요청 알림은 정산 화면으로 연결된다');
 select is(pg_temp.sent(), array['b:민지님이 정산을 요청했어요 · 15,000원', 'c:도톤보리 지출이 수정돼 내 몫이 바뀌었어요'],
   '이 자리 정산 요청은 함께한 동행에게 내 금액과 함께, 빠진 사람에게는 몫 변경을 알린다');
 select set_config('request.jwt.claims', '', true);  -- QR 웹(로그인 없음)
 select public.spot_join((select token from public.spot_settles where id = current_setting('t.spot')::uuid), '하나');
-select is(pg_temp.paths(), array['/rooms/' || pg_temp.r()], '이 자리 정산 알림은 여행 방으로 연결된다');
+select is(pg_temp.paths(), array['/rooms/' || pg_temp.r()], '이 자리 정산 참여 알림은 여행 방으로 연결된다');
 select is(pg_temp.sent(), array['a:하나님이 이 자리 정산에 참여했어요'], 'QR로 게스트가 참여하면 결제자에게 알린다');
 
 -- ───── 9. 예산 80% ─────
