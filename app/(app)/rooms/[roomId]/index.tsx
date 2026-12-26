@@ -40,7 +40,7 @@ import { CATEGORY_ICON } from '@/components/categoryIcon';
 import { useToast } from '@/components/Toast';
 import { ScheduleDetailSheet } from '@/components/trip/ScheduleDetailSheet';
 import { ScheduleEmpty } from '@/components/trip/ScheduleEmpty';
-import { useScheduleTip } from '@/components/trip/ScheduleTip';
+import { SwitchTip, useTipOnce } from '@/components/trip/ScheduleTip';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useDeleteScheduleItem,
@@ -59,15 +59,21 @@ import { eventText, mergeActivity } from '@/lib/activity';
 import { CATEGORIES, categoryLabel, type CategoryCode } from '@/lib/category';
 import { currencyFlag } from '@/lib/flag';
 import { formatForeign } from '@/lib/money';
-import { buildScheduleDays, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
+import { buildScheduleDays, dayKeyOfIndex, scheduleExpenseTitle, type ScheduleItem } from '@/lib/schedule';
 import { spotBadgeText, spotProgress, spotStage, spotStatusText, spotTotals, type SpotStage } from '@/lib/spotSettle';
-import { buildTripDays, dateTab, filterByCategory } from '@/lib/tripDays';
+import { buildTripDays, dateTab, entryDate, filterByCategory } from '@/lib/tripDays';
 import type { FeedRow } from '@/services/api';
 import type { RoomMember } from '@/types/domain';
 import { colors } from '@/theme/tokens';
 
 // Modal 두 개를 연달아 띄우면 iOS가 뒤의 것을 무시한다. 팝오버가 닫히는 시간만큼 미룬다.
 const AFTER_POPOVER_MS = 300;
+
+// 기기 현지 날짜.
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export default function RoomHome() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
@@ -97,8 +103,8 @@ export default function RoomHome() {
   const pending = useMemo(() => (feed.data ?? []).filter((r) => r.krwAmount === null), [feed.data]);
   // 카테고리 필터: null = 전체. 지출 내역 보기에서만 쓴다.
   const [category, setCategory] = useState<CategoryCode | null>(null);
-  // 일정표 / 지출 내역. 두 종류 방 모두 일정표가 기본이다(노션 19번 ①).
-  const [view, setView] = useState<'sched' | 'exp'>('sched');
+  // 일정표 / 지출 내역. 직접 고르기 전(null)에는 지출 내역, 일정·지출이 없는 첫 화면만 일정표다(노션 46번).
+  const [view, setView] = useState<'sched' | 'exp' | null>(null);
   // 날짜 탭: [전체] [여행 전] [날짜…]. 누르면 그 날짜의 일정·지출만 보여 준다(필터).
   const days = useMemo(
     () =>
@@ -125,7 +131,8 @@ export default function RoomHome() {
   const toast = useToast();
   // ── 일정표: 자유여행·패키지 모두. 패키지(예약 연동)만 시간·포함 사항·이 자리 정산이 있다.
   const { data: booking } = useTripBooking(roomId);
-  const { data: scheduleItems = [] } = useScheduleItems(roomId);
+  const scheduleQuery = useScheduleItems(roomId);
+  const scheduleItems = useMemo(() => scheduleQuery.data ?? [], [scheduleQuery.data]);
   const { data: hiddenIds = [] } = useHiddenSchedules(roomId);
   const saveSchedule = useSaveScheduleItem(roomId);
   const deleteSchedule = useDeleteScheduleItem(roomId);
@@ -216,7 +223,9 @@ export default function RoomHome() {
   const detailDay = scheduleDays.find((d) => d.cards.some((c) => c.item.id === detailId));
   const detail = detailDay ? { card: detailDay.cards.find((c) => c.item.id === detailId)!, dayLabel: detailDay.header } : null;
   // 첫 사용 툴팁: 지출이 있는 첫 일정 아래에 한 번만(노션 42번 ③).
-  const tip = useScheduleTip();
+  const tip = useTipOnce('schedule');
+  // ⇄ 일정표 버튼 안내(노션 46번). X를 누르거나 일정표로 한 번 바꾸면 다시 안 보인다.
+  const switchTip = useTipOnce('switch');
   const tipScheduleId = tip.seen
     ? null
     : (scheduleDays.flatMap((d) => d.cards).find((c) => c.expenses.length > 0)?.item.id ?? null);
@@ -258,9 +267,12 @@ export default function RoomHome() {
     router.push({ pathname, params: { roomId } });
   // 기간이 없는 방은 날짜를 못 만들어 일정표가 없다 → 지출 내역만, 전환 버튼도 없다.
   const hasSchedule = !!room.startDate;
-  const showSchedule = hasSchedule && view === 'sched';
   // 일정·지출이 하나도 없는 자유여행 방은 일정표 첫 화면(노션 16번).
-  const firstRun = !pkg && scheduleItems.length === 0 && (feed.data ?? []).length === 0 && !feed.isLoading;
+  const noExpense = !!feed.data && feed.data.length === 0;
+  const firstRun = !pkg && !!scheduleQuery.data && scheduleItems.length === 0 && noExpense;
+  // 어느 보기로 열지 정해지기 전에는 비워 둔다(지출 내역 → 일정표로 깜빡이지 않게).
+  const undecided = view === null && (feed.isLoading || scheduleQuery.isLoading);
+  const showSchedule = hasSchedule && (view ?? (firstRun ? 'sched' : 'exp')) === 'sched';
   const flag = currencyFlag(room.baseCurrency);
   // 메뉴는 누른 요소 아래로 8pt 띄운다. 오른쪽 정렬은 화면 폭에서 되짚는다.
   const rightOf = (x: number, w: number) => Math.max(16, Dimensions.get('window').width - (x + w));
@@ -427,11 +439,14 @@ export default function RoomHome() {
 
   // 보기 전환(노션 19번 ③): 왼쪽 ⇄ 버튼, 오른쪽 카테고리 드롭다운(지출 내역일 때만).
   const toggleRow = (
-    <View className="min-h-[28px] flex-row items-center justify-between gap-3 px-5 pb-4 pt-4">
+    <View style={{ zIndex: 10 }} className="min-h-[28px] flex-row items-center justify-between gap-3 px-5 pb-4 pt-4">
       {hasSchedule ? (
         <Pressable
           accessibilityRole="button"
-          onPress={() => setView(showSchedule ? 'exp' : 'sched')}
+          onPress={() => {
+            if (!showSchedule) switchTip.dismiss();
+            setView(showSchedule ? 'exp' : 'sched');
+          }}
           hitSlop={8}
           className="flex-row items-center gap-1 py-1"
         >
@@ -463,25 +478,21 @@ export default function RoomHome() {
           <Icon as={catAt ? NavArrowUp : NavArrowDown} size={16} color={colors.ink.DEFAULT} />
         </Pressable>
       )}
+      {hasSchedule && !showSchedule && !switchTip.seen && <SwitchTip onClose={switchTip.dismiss} />}
     </View>
   );
 
   // 지출 내역(노션 13번): 날짜마다 흰 묶음 카드(위아래 8, 일정표 그 외 지출과 같다 — 앱 검토 10a), 제목·합계는 카드 위 8, 행 구분선 없이 2 간격. 날짜 사이 6 + 위 6.
   const expenseList =
     visibleSections.length === 0 ? (
-      feed.isLoading ? null : (
-        <View className="items-center justify-center gap-1.5 px-5 py-14">
-          <Text className="text-center font-semibold text-base text-ink">
-            {activeTab !== 'all' && sections.length > 0
-              ? '이 날에는 지출이 없어요'
-              : category === null
-                ? '첫 지출을 올려보세요'
-                : '해당 품목의 지출이 없어요'}
-          </Text>
-          <Text className="text-center text-sm text-ink-400">
-            {category === null ? '영수증 사진 한 장이면 돼요' : '아래 버튼으로 지출을 올려보세요'}
-          </Text>
-        </View>
+      feed.isLoading ? null : noExpense ? (
+        // 여행 전체 지출 0건: 회색 한 줄만(노션 49번 ①)
+        <Text className="px-5 py-10 text-center text-15 text-ink-300">첫 지출을 올려보세요</Text>
+      ) : (
+        // 지출은 있고 그날·그 품목만 없을 때: 설명 없이 한 줄(시안 flatEmptyText)
+        <Text className="px-5 py-7 text-center text-base text-ink-500">
+          {category === null ? '이 날은 지출이 없어요' : '해당 품목의 지출이 없어요'}
+        </Text>
       )
     ) : (
       <View className="gap-1.5 px-5">
@@ -583,10 +594,8 @@ export default function RoomHome() {
         {summary}
         {dateTabs}
         <View>
-          {toggleRow}
-          <View key={showSchedule ? 'sched' : 'exp'}>
-            {showSchedule ? scheduleBody : expenseList}
-          </View>
+          {!undecided && toggleRow}
+          {!undecided && <View key={showSchedule ? 'sched' : 'exp'}>{showSchedule ? scheduleBody : expenseList}</View>}
           {/* 지출 올리기 버튼에 가리지 않을 만큼만. 마지막 날짜를 탭 바로 아래로 올리려고 화면 높이만큼 비우던 여백은 없앴다(사용자 결정). */}
           <View style={{ height: 130 }} />
         </View>
@@ -594,7 +603,7 @@ export default function RoomHome() {
       {/* 지출 올리기: 오른쪽 아래 떠 있는 알약 버튼(오른쪽 20 · 높이 52 · 좌우 20 · 16/600 · 아이콘 20). 스크롤해도 그대로 있다. */}
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId } })}
+        onPress={() => router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, date: entryDate(activeTab, localToday()) } })}
         className="absolute right-5 h-[52px] flex-row items-center gap-1.5 rounded-full bg-primary px-5 active:bg-primary-press"
         style={{
           zIndex: 5,
@@ -628,6 +637,7 @@ export default function RoomHome() {
             {
               onSuccess: () => {
                 setDraft(null);
+                setView('sched'); // 첫 화면에서 첫 일정을 넣어도 일정표에 그대로 머문다
                 toast(d.id ? '일정을 수정했어요' : '일정을 추가했어요');
               },
             },
@@ -649,7 +659,8 @@ export default function RoomHome() {
         onAddExpense={() => {
           const id = detailId;
           setDetailId(null);
-          if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id } });
+          const date = entryDate(dayKeyOfIndex(detailDay?.dayIndex ?? 0, room.startDate), localToday());
+          if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id, date } });
         }}
       />
 

@@ -17,7 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useScheduleItems } from '@/hooks/useBooking';
 import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
-import { draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
+import { defaultCurrency, draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
 import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
 import { formatForeign } from '@/lib/money';
 import { schedulesForParse } from '@/lib/ocr';
@@ -48,10 +48,12 @@ const codeError = (code: string) => toUserError({ message: code });
 
 export default function NewExpense() {
   const topInset = useSafeAreaInsets().top;
-  const params = useLocalSearchParams<{ roomId: string; method?: InputMethod; scheduleId?: string }>();
+  const params = useLocalSearchParams<{ roomId: string; method?: InputMethod; scheduleId?: string; date?: string }>();
   const roomId = params.roomId;
   // 일정 카드의 [+ 지출]로 들어오면 저장 뒤 그 일정에 연결한다(명세 §7). review까지 들고 간다.
   const scheduleId = params.scheduleId;
+  // 날짜 탭·일정에서 들어오면 그 날짜가 결제일 기본값이다. 영수증·문자에서 날짜를 읽으면 읽은 날짜가 이긴다.
+  const paidDate = params.date ?? localToday();
   // method 없이 열리면 방법 선택 화면을 먼저 보여준다.
   const [picked, setPicked] = useState<InputMethod | undefined>(undefined);
   const method = params.method ?? picked;
@@ -76,7 +78,7 @@ export default function NewExpense() {
         // 음성으로 입력은 별도 화면이다. push라 뒤로가기가 방법 선택으로 돌아온다.
         onSelect={(m) =>
           m === 'voice'
-            ? router.push({ pathname: '/rooms/[roomId]/expenses/voice', params: { roomId, ...(scheduleId ? { scheduleId } : {}) } })
+            ? router.push({ pathname: '/rooms/[roomId]/expenses/voice', params: { roomId, date: params.date, ...(scheduleId ? { scheduleId } : {}) } })
             : setPicked(m)
         }
         owner={room?.owner_id === session?.user.id}
@@ -94,7 +96,7 @@ export default function NewExpense() {
     roomId,
     source,
     meMemberId: me.id,
-    todayLocal: localToday(),
+    todayLocal: paidDate,
     newId: uuidV4,
   });
 
@@ -108,7 +110,9 @@ export default function NewExpense() {
 
   const manual = () => {
     const source: ExpenseSource = method === 'photo' ? 'receipt' : method === 'text' ? 'card_text' : 'manual';
-    const draft = emptyDraft({ ...ctx(source), currency: room.base_currency });
+    // 직접 기록만: 여행 시작 전 결제는 원화로 시작한다(노션 52번).
+    const currency = source === 'manual' ? defaultCurrency(paidDate, room.start_date ?? null, room.base_currency) : room.base_currency;
+    const draft = emptyDraft({ ...ctx(source), currency });
     void goReview({ ...draft, photos: photos(photo, 'receipt') }, photo ? [photo.local] : []);
   };
 

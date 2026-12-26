@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { Airplane, CheckCircle, NavArrowRight, Plus } from 'iconoir-react-native';
+import { Airplane, ArrowRight, CheckCircle, NavArrowRight, Plus, UserPlus } from 'iconoir-react-native';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { CategoryCircle } from '@/components/CategoryCircle';
 import { Icon } from '@/components/Icon';
@@ -13,6 +13,7 @@ import { formatKrw } from '@/components/Money';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
 import { roomPeriod } from '@/components/RoomCard';
 import { useAuth } from '@/hooks/useAuth';
+import { useHasUnread } from '@/hooks/useNotifications';
 import { useRecentExpenses } from '@/hooks/useRecentExpenses';
 import { useMyRooms } from '@/hooks/useRooms';
 import { kstToday } from '@/lib/expenseForm';
@@ -30,40 +31,159 @@ const TAB = { fontVariant: ['tabular-nums' as const] };
 
 const goRoom = (roomId: string) => router.push({ pathname: '/rooms/[roomId]', params: { roomId } });
 const goCreate = () => router.push('/rooms/start');
+// 참여 코드 6자리 → 초대 확인(join 시트가 코드 입력도 받는다).
+const goJoin = () => router.push({ pathname: '/join/[token]', params: { token: 'code' } });
 
-// 홈 우상단 두 아이콘만 커스텀 SVG(둥근 굵은 선, 속 비움). 다른 화면에서는 쓰지 않는다.
+// 홈 우상단 아이콘만 커스텀 SVG(둥근 선, 속 비움). 다른 화면에서는 쓰지 않는다. 종·사람 선 굵기 1.7(노션 47번).
 const PlusGlyph = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.primary.text} strokeWidth={2.2} strokeLinecap="round">
     <Path d="M12 5v14M5 12h14" />
   </Svg>
 );
 
+const BellGlyph = () => (
+  <Svg width={25} height={25} viewBox="0 0 24 24" fill="none" stroke={colors.ink[700]} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M18 8.4c0-1.7-.6-3.3-1.8-4.5A6 6 0 0 0 12 2.2a6 6 0 0 0-4.2 1.7A6.4 6.4 0 0 0 6 8.4C6 15.2 3 17 3 17h18s-3-1.8-3-8.6Z" />
+    <Path d="M13.7 20.5a2 2 0 0 1-3.4 0" />
+  </Svg>
+);
+
 const MeGlyph = () => (
-  <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={colors.ink[700]} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round">
+  <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={colors.ink[700]} strokeWidth={1.7} strokeLinejoin="round" strokeLinecap="round">
     <Circle cx={12} cy={8} r={4} />
     <Path d="M4.5 20.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6z" />
   </Svg>
 );
 
-// 상단: 워드마크 34(노션 30번) / 오른쪽 + · 프로필, 터치 44×44.
-function Header() {
+// 첫 이용자 홈의 종·프로필 상자(노션 48번): 44×44 흰 배경.
+const BOXED = 'h-11 w-11 items-center justify-center rounded-[14px] bg-white active:opacity-80'; // TODO(token): 둥글기 14
+const BOXED_SHADOW = { boxShadow: '0 2px 8px -4px rgba(23,32,58,.15)' };
+
+// 상단: 워드마크 34(노션 30번) / 오른쪽 + · 알림 · 프로필(47번: 보이는 간격 약 22로 통일, 종·사람 터치 40×44).
+// first = 첫 이용자(48번): [+] 없이 흰 상자 두 개.
+function Header({ first = false }: { first?: boolean }) {
+  const unread = useHasUnread();
+  const plain = 'h-11 w-10 items-center justify-center active:opacity-80';
   return (
     <View className="flex-row items-center justify-between">
       <BrandWordmark height={34} />
-      <View className="flex-row items-center gap-1.5">
+      <View className="flex-row items-center">
+        {!first && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="새 여행 만들기"
+            onPress={goCreate}
+            className="h-11 w-11 items-center justify-center rounded-input border border-line bg-white active:bg-app"
+          >
+            <PlusGlyph />
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="새 여행 만들기"
-          onPress={goCreate}
-          className="h-11 w-11 items-center justify-center rounded-input border border-line bg-white active:bg-app"
+          accessibilityLabel={unread ? '알림, 안 읽은 알림 있음' : '알림'}
+          onPress={() => router.push('/notifications')}
+          style={first ? BOXED_SHADOW : { marginLeft: 12 }}
+          className={first ? BOXED : plain}
         >
-          <PlusGlyph />
+          <BellGlyph />
+          {/* 8px 점 + 흰 테두리 2px → 바깥 12px. 점 기준 위 9 · 오른쪽 8 */}
+          {unread && <View className="absolute h-3 w-3 rounded-full border-2 border-white bg-danger" style={{ top: 7, right: 6 }} />}
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="내 정보" onPress={() => router.push('/settings')} className="h-11 w-11 items-center justify-center">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="내 정보"
+          onPress={() => router.push('/settings')}
+          style={first ? [BOXED_SHADOW, { marginLeft: 10 }] : undefined}
+          className={first ? BOXED : plain}
+        >
           <MeGlyph />
         </Pressable>
       </View>
     </View>
+  );
+}
+
+// 세로·사선 그라데이션 바탕. Svg 자체에 absolute를 주면 기본 크기로 그려져, 감싼 View가 크기를 받는다.
+function Gradient({ id, x2, stops }: { id: string; x2: number; stops: string[] }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2={x2} y2="1">
+            {stops.map((c, i) => (
+              <Stop key={c} offset={i / (stops.length - 1)} stopColor={c} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
+// 첫 이용자 홈(노션 48번): 파란 '내 여행' 카드 + 초대 참여 카드. 좌우 16(본문 여백 24에서 -8).
+function FirstHome({ nickname }: { nickname?: string | null }) {
+  const side = { position: 'absolute' as const, top: 92, width: 120, height: 128, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.2)' };
+  return (
+    <>
+      <View className="gap-1 pt-1.5">
+        <Text className="text-sm text-ink-500">{nickname ? `${nickname}님, 안녕하세요` : '안녕하세요'}</Text>
+        <Text style={{ lineHeight: 31 }} className="font-semibold text-22 text-ink">
+          첫 여행을 만들어 볼까요?
+        </Text>
+      </View>
+      <View className="-mx-2 mt-0.5 rounded-[30px] bg-primary" style={{ height: 300, boxShadow: '0 6px 14px -8px rgba(18,114,191,.35)' }}>
+        <View className="flex-1 overflow-hidden rounded-[30px]">
+          {/* TODO(token): #3AA6F5는 시안 전용 */}
+          <Gradient id="hero" x2={0.36} stops={['#3AA6F5', colors.primary.DEFAULT, colors.primary.text]} />
+          <Text style={{ letterSpacing: -0.3 }} className="px-6 pt-[22px] font-semibold text-19 text-white">
+            내 여행
+          </Text>
+          {/* 양옆에 잘린 카드(장식). iOS는 3D로 돌린 뷰를 형제(그라데이션) 뒤로 보내므로 따로 감싼다. */}
+          <View pointerEvents="none" collapsable={false} style={StyleSheet.absoluteFill}>
+            <View style={[side, { left: -58, transformOrigin: 'right center', transform: [{ perspective: 420 }, { rotateY: '-22deg' }] }]} />
+            <View style={[side, { right: -58, transformOrigin: 'left center', transform: [{ perspective: 420 }, { rotateY: '22deg' }] }]} />
+          </View>
+          <View pointerEvents="box-none" className="absolute inset-x-0 items-center" style={{ top: 80 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="새 여행 만들기"
+              onPress={goCreate}
+              className="items-center justify-center gap-2.5 rounded-[24px] bg-white/20 active:bg-white/30"
+              style={{ width: 206, height: 152 }}
+            >
+              <Svg width={34} height={34} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round">
+                <Path d="M12 4v16M4 12h16" />
+              </Svg>
+              <Text className="font-semibold text-15 text-white">새 여행 만들기</Text>
+            </Pressable>
+          </View>
+          <View pointerEvents="none" className="absolute inset-x-0 flex-row justify-center gap-1.5" style={{ bottom: 22 }}>
+            <View className="h-1.5 w-1.5 rounded-full bg-white/45" />
+            <View className="h-1.5 w-[18px] rounded-full bg-white" />
+            <View className="h-1.5 w-1.5 rounded-full bg-white/45" />
+          </View>
+        </View>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="초대받은 여행이 있나요? 참여 코드 입력"
+        onPress={goJoin}
+        className="-mx-2 flex-row items-center gap-3.5 rounded-[24px] bg-white py-[18px] pl-5 pr-[18px] active:bg-app"
+        style={{ boxShadow: '0 10px 24px -18px rgba(23,32,58,.35)' }}
+      >
+        <View className="h-11 w-11 items-center justify-center rounded-[14px] bg-mint-50">
+          <Icon as={UserPlus} size={22} color={colors.mint[600]} />
+        </View>
+        <View className="min-w-0 flex-1 gap-0.5">
+          <Text className="font-semibold text-base text-ink">초대받은 여행이 있나요?</Text>
+          <Text className="text-13 text-ink-300">참여 코드 6자리를 입력해 주세요</Text>
+        </View>
+        <View className="h-[38px] w-[38px] items-center justify-center rounded-input bg-muted">
+          <Icon as={ArrowRight} size={18} color={colors.ink.DEFAULT} />
+        </View>
+      </Pressable>
+    </>
   );
 }
 
@@ -216,7 +336,25 @@ export default function Home() {
   const refresh = () => Promise.all([refetch(), recent.refetch()]);
   const cardW = home.cards.length > 1 ? CARD_W : width - PAD * 2;
 
-  // 첫 이용자 · 지난 여행만: 기존 '새 여행 만들기' 화면을 쓴다. 지난 여행이 있으면 아래에 목록.
+  // 첫 이용자(여행 0개, 노션 48번)
+  if (rooms && rooms.length === 0) {
+    return (
+      <View className="flex-1">
+        <Gradient id="homeBg" x2={0} stops={['#F5F7FB', '#E9EEF6']} />
+        <SafeAreaView edges={['top']} className="flex-1">
+          <ScrollView
+            contentContainerStyle={{ paddingTop: 10, paddingHorizontal: PAD, paddingBottom: 40, gap: 16 }}
+            refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+          >
+            <Header first />
+            <FirstHome nickname={profile?.nickname} />
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  // 지난 여행만: 기존 '새 여행 만들기' 화면을 쓰고 아래에 목록.
   if (rooms && !home.kind) {
     return (
       <SafeAreaView edges={['top']} className="flex-1 bg-white">
@@ -226,7 +364,7 @@ export default function Home() {
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
         >
           <Header />
-          <Text className="font-semibold text-2xl text-ink">{rooms.length ? '다음 여행을 준비해 볼까요?' : '첫 여행을 만들어 볼까요?'}</Text>
+          <Text className="font-semibold text-2xl text-ink">다음 여행을 준비해 볼까요?</Text>
           {/* 로그인 상태: 저장 후 '/'로 보내면 resolveEntryRoute가 합류 확인으로 보낸다. */}
           <InvitePasteBox onSaved={() => router.replace('/')} />
           {home.others.length > 0 && (
@@ -240,8 +378,7 @@ export default function Home() {
         </ScrollView>
         <BottomBar fade>
           <PrimaryButton title="여행 만들기" icon={Plus} onPress={goCreate} />
-          {/* 참여 코드 6자리 → 초대 확인(join 시트가 코드 입력도 받는다). */}
-          <PrimaryButton title="초대받은 여행 참여하기" variant="sky" size="md" onPress={() => router.push({ pathname: '/join/[token]', params: { token: 'code' } })} />
+          <PrimaryButton title="초대받은 여행 참여하기" variant="sky" size="md" onPress={goJoin} />
         </BottomBar>
       </SafeAreaView>
     );

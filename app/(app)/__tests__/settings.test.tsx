@@ -25,7 +25,7 @@ jest.mock('@/hooks/usePayoutAccount', () => ({ useMyPayoutAccount: () => ({ data
 let mockRooms: unknown[] = [];
 jest.mock('@/hooks/useRooms', () => ({ useMyRooms: () => ({ data: mockRooms }) }));
 const mockToast = jest.fn();
-jest.mock('@/components/Toast', () => ({ useToast: () => mockToast }));
+jest.mock('@/components/Toast', () => ({ useToast: () => mockToast, ToastLayer: () => null }));
 
 const room = (name: string, myNet: number) => ({ roomId: name, name, status: 'shared', myNet });
 const submit = () => screen.getByRole('button', { name: '탈퇴하기' });

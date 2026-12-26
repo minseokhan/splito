@@ -1,3 +1,4 @@
+import { addDays } from './calendar';
 import { weekday, type FeedSection } from './feed';
 
 // 기간 선택 pill·드롭다운 한 칸. label='전체 기간'·'여행 전'·'N일차', sub=날짜(없으면 빈 문자열).
@@ -52,6 +53,12 @@ export function dateTab(day: TripDay): { top: string; label: string } {
   if (day.key === 'all') return { top: '', label: '전체' };
   if (!DATE_RE.test(day.key)) return { top: '', label: day.label };
   return { top: weekday(day.key), label: String(Number(day.key.slice(8))) };
+}
+
+// 날짜 탭·일정에서 [지출 기록]을 누르면 그 날짜가 결제일 기본값이다. 전체·여행 전이거나
+// 아직 결제할 수 없는 날(결제일 달력 상한 = 내일 뒤)이면 undefined → 오늘로 시작한다.
+export function entryDate(day: string, today: string): string | undefined {
+  return DATE_RE.test(day) && day <= addDays(today, 1) ? day : undefined;
 }
 
 // 고른 기간을 문장으로 푼다. 내 통계 화면(my-stats)이 카드 캡션으로 쓴다.

@@ -11,7 +11,7 @@ import type { ScheduleItem } from '@/lib/schedule';
 import type { SpotExpense, SpotParticipant } from '@/lib/spotSettle';
 import type { BookingInfo } from './hanatour';
 import type { Json, Tables } from '@/types/database';
-import type { BalanceRow, BudgetPlan, ExpenseId, FxSource, Krw, MemberId, MyRoom, MyShare, RoomId, RoomMember, RoomStatus, SaveExpensePayload, TripBudget } from '@/types/domain';
+import type { AppNotification, BalanceRow, BudgetPlan, ExpenseId, FxSource, Krw, MemberId, MyRoom, MyShare, RoomId, RoomMember, RoomStatus, SaveExpensePayload, TripBudget } from '@/types/domain';
 
 import { supabase } from './supabase';
 
@@ -68,16 +68,6 @@ export type ExpenseDetail = Tables<'expenses'> & {
   expense_items: (Tables<'expense_items'> & { item_assignees: { member_id: string }[] })[];
   expense_scope: { member_id: string }[];
   expense_photos: { storage_path: string; kind: string }[];
-};
-
-// 정산 전 확인 단계(명세 4)용 한 줄. RLS가 남의 '나만 보기' 지출은 돌려주지 않는다.
-export type PrivateExpenseRow = {
-  id: ExpenseId;
-  merchant: string | null;
-  paidLocalDate: string;
-  currency: string;
-  amountOriginal: number;
-  krwAmount: Krw | null;
 };
 
 export type CommentRow = { id: string; authorId: string; body: string; createdAt: string };
@@ -498,27 +488,6 @@ export const api = {
     );
   },
 
-  // 내 '나만 보기' 지출(날짜순). RLS가 남의 private 행을 막으므로 created_by 조건은 두지 않는다.
-  async myPrivateExpenses(roomId: RoomId): Promise<PrivateExpenseRow[]> {
-    const rows = unwrap(
-      await supabase
-        .from('expenses')
-        .select('id, merchant, paid_local_date, currency, amount_original, krw_amount')
-        .eq('room_id', roomId)
-        .eq('visibility', 'private')
-        .is('deleted_at', null)
-        .order('paid_local_date'),
-    );
-    return rows.map((r) => ({
-      id: r.id,
-      merchant: r.merchant,
-      paidLocalDate: r.paid_local_date,
-      currency: r.currency,
-      amountOriginal: Number(r.amount_original),
-      krwAmount: r.krw_amount,
-    }));
-  },
-
   // 방 활동 시스템 메시지. INSERT는 RPC 안에서만 한다(ARCHITECTURE §3). 최근 200건만 읽는다.
   async roomEvents(roomId: RoomId): Promise<RoomEvent[]> {
     const rows = unwrap(
@@ -919,5 +888,31 @@ export const api = {
     const patch: Partial<Record<typeof column, boolean>> = {};
     patch[column] = on;
     unwrap(await supabase.from('profiles').update(patch).eq('id', uid));
+  },
+
+  // 알림 목록: 최근 30일, 최신순(노션 44번 ⑦). RLS가 내 것만 돌려준다.
+  async notifications(): Promise<AppNotification[]> {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = unwrap(
+      await supabase
+        .from('notifications')
+        .select('id, category, trip, body, path, created_at, read_at')
+        .gte('created_at', since)
+        .order('created_at', { ascending: false }),
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      category: r.category as AppNotification['category'],
+      trip: r.trip,
+      body: r.body,
+      path: r.path,
+      createdAt: r.created_at,
+      readAt: r.read_at,
+    }));
+  },
+
+  // ids가 null이면 내 알림 전부를 읽음으로 바꾼다.
+  async markNotificationsRead(ids: string[] | null): Promise<void> {
+    unwrap(await supabase.rpc('mark_notifications_read', ids ? { p_ids: ids } : {}));
   },
 };

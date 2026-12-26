@@ -2,7 +2,7 @@
 import { addDays } from './calendar';
 import { toCategory, type CategoryCode } from './category';
 import type { DupCandidate } from './duplicate';
-import { allocateLargestRemainder, floorDiv, roundHalfAwayFromZero, splitEvenly, toKrwPreview } from './money';
+import { allocateLargestRemainder, floorDiv, fromKrwPreview, roundHalfAwayFromZero, splitEvenly, toKrwPreview } from './money';
 import type { ExpenseSource, SaveExpensePayload } from '../types/domain';
 
 // parse-expense 응답(supabase/functions/_shared/parseSchema.ts ParsedExpense와 같은 형태)
@@ -270,6 +270,38 @@ export function previewKrw(d: ExpenseDraft, ratePerUnit: number | null): { total
   return { totalKrw, boxKrw: allocateLargestRemainder(totalKrw, d.items.map((it) => ({ position: it.position, amount: it.amountOriginal }))) };
 }
 
+// 직접 기록의 기본 입력 통화(노션 52번): 여행 시작 전 결제는 원화, 그 밖에는 방 통화.
+export function defaultCurrency(paidLocalDate: string, startDate: string | null, base: string): string {
+  return startDate && paidLocalDate < startDate ? 'KRW' : base;
+}
+
+// 입력 통화 바꾸기(노션 52번): 원화 가치를 유지한 채 품목 금액을 새 통화로 바꾼다. 환율은 1단위당 원, 모르면 null(원화는 쓰지 않음).
+// 환산할 수 없으면 숫자는 그대로 두고 통화만 바꾼다(items 참조가 그대로다).
+// ponytail: 최소 단위로 반올림해서 원화↔외화를 오가면 몇 원 어긋날 수 있다. 문제되면 바꾸기 전 금액을 기억해 되돌린다.
+export function switchCurrency(d: ExpenseDraft, to: string, rateFrom: number | null, rateTo: number | null): ExpenseDraft {
+  if (to === d.currency) return d;
+  const next = { ...d, currency: to, krwCharged: to === 'KRW' ? null : d.krwCharged };
+  const p = previewKrw(d, rateFrom);
+  // 통화를 못 읽은 영수증에 통화를 정해 주는 것이면 읽은 숫자가 곧 그 통화 금액이다.
+  if (!p || p.totalKrw <= 0 || (!d.currency && to !== 'KRW')) return next;
+  let amounts = p.boxKrw;
+  if (to !== 'KRW') {
+    if (rateTo === null) return next;
+    const { minor, scale } = fromKrwPreview(p.totalKrw, rateTo, to);
+    amounts = allocateLargestRemainder(minor, d.items.map((it, i) => ({ position: it.position, amount: p.boxKrw[i] }))).map((m) => m / scale);
+  }
+  // 쪼갠 장의 원본(합치기용)도 새 통화로: 같은 원본에서 나온 장들의 합.
+  const origMilli = (id: string) => d.items.reduce((a, it, i) => (it.splitFrom?.id === id ? a + toMilli(amounts[i]) : a), 0);
+  return {
+    ...next,
+    items: d.items.map((it, i) => ({
+      ...it,
+      amountOriginal: amounts[i],
+      ...(it.splitFrom ? { splitFrom: { ...it.splitFrom, amountOriginal: fromMilli(origMilli(it.splitFrom.id)) } } : {}),
+    })),
+  };
+}
+
 export function toDupInput(d: ExpenseDraft, krwPreview: number | null): Omit<DupCandidate, 'id' | 'createdAt'> {
   return {
     merchant: d.merchant || null, paidLocalDate: d.paidLocalDate, paidLocalTime: d.paidLocalTime, currency: d.currency,
@@ -297,24 +329,6 @@ export function splitLabel(n: number, total: number, per: string): string {
 // 사람 지정 시트의 "1인 ¥1,640"(미리보기). 원화 확정 분담은 서버가 한다.
 export function perPersonOriginal(amountOriginal: number, n: number): number {
   return fromMilli(splitEvenly(toMilli(amountOriginal), n).perPerson);
-}
-
-// 확인하고 나누기의 일정 기본 선택(18번 ⑤). dayItems는 결제일의 일정(시각순).
-// 일정 상세에서 들어오면 그 일정 / 패키지는 결제 시각과 가장 가까운 일정 / 자유여행은 그날 일정이 1개일 때만 그 일정.
-export function defaultScheduleId(a: {
-  dayItems: { id: string; startTime: string | null }[];
-  entryId: string | null;
-  isPackage: boolean;
-  paidTime: string | null;
-}): string | null {
-  if (a.entryId) return a.entryId;
-  if (!a.dayItems.length) return null;
-  if (!a.isPackage) return a.dayItems.length === 1 ? a.dayItems[0].id : null;
-  if (!a.paidTime) return a.dayItems[0].id;
-  const at = Number(a.paidTime.slice(0, 2)) * 60 + Number(a.paidTime.slice(3, 5));
-  // 시각 없는 일정은 가장 멀리 둔다
-  const dist = (t: string | null) => (t ? Math.abs(Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) - at) : Infinity);
-  return a.dayItems.reduce((best, x) => (dist(x.startTime) < dist(best.startTime) ? x : best)).id;
 }
 
 // ponytail: 키워드 몇 개로 맞추는 단순 규칙(노션 40번 표 = 프로토타입 REC_KW). 오탐이 문제되면 일정에 카테고리 컬럼을 두고 그걸 비교한다.

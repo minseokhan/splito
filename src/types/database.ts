@@ -259,6 +259,26 @@ isOneToOne: false
       referencedColumns: ["id","room_id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "body": string,"category": string,"created_at": string,"id": string,"kind": string,"path": string,"read_at": string | null,"trip": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"category": string,"created_at"?: string,"id"?: string,"kind": string,"path": string,"read_at"?: string | null,"trip": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"category"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"path"?: string,"read_at"?: string | null,"trip"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"payout_accounts": {
                   Row: {
                     "account_enc": string,"account_last4": string,"bank_code": string,"bank_name": string,"created_at": string,"holder_name": string,"updated_at": string,"user_id": string
@@ -967,6 +987,9 @@ isOneToOne: false
                            },
 "link_booking":
 { Args: { "p_payload": Json,"p_room_id": string }; Returns: undefined
+                           },
+"mark_notifications_read":
+{ Args: { "p_ids"?: string[] }; Returns: undefined
                            },
 "member_profile_rows":
 { Args: Record<PropertyKey, never>; Returns: {
