@@ -9,7 +9,12 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 jest.mock('@/services/auth', () => ({ updateConsent: jest.fn(), updateNickname: jest.fn(), signOut: jest.fn() }));
 const mockRefresh = jest.fn();
-jest.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ profile: { nickname: '민지' }, refreshProfile: mockRefresh }) }));
+let mockAuth: object;
+jest.mock('@/hooks/useAuth', () => ({ useAuth: () => mockAuth }));
+
+beforeEach(() => {
+  mockAuth = { profile: { nickname: '민지' }, refreshProfile: mockRefresh };
+});
 
 const cta = () => screen.getByRole('button', { name: '시작하기' });
 const check = (name: string) => fireEvent.press(screen.getByRole('checkbox', { name }));
@@ -19,6 +24,16 @@ describe('가입 · 약관 화면', () => {
     await render(<Consent />);
     expect(screen.getByLabelText('닉네임').props.value).toBe('민지');
     expect(screen.getByText('2/12')).toBeOnTheScreen();
+  });
+
+  it('프로필 닉네임이 비면 Apple이 준 이름을 12자까지 채운다', async () => {
+    mockAuth = {
+      session: { user: { user_metadata: { full_name: 'Christopher Han' } } },
+      profile: { nickname: '' },
+      refreshProfile: mockRefresh,
+    };
+    await render(<Consent />);
+    expect(screen.getByLabelText('닉네임').props.value).toBe('Christopher ');
   });
 
   it('필수 3개를 체크하기 전에는 CTA가 비활성이다', async () => {

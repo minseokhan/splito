@@ -1,3 +1,4 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -39,6 +40,26 @@ export async function signInWithProvider(provider: 'kakao' | 'custom:naver'): Pr
     await completeSignIn(result.url);
   } finally {
     loginInProgress = false;
+  }
+}
+
+// iOS 전용. 브라우저 없이 시스템 시트로 받은 ID 토큰을 Supabase에 넘긴다(ADR-005).
+export async function signInWithApple(): Promise<void> {
+  // 최상단에서 import하면 이 모듈이 없는 옛 dev 빌드가 켜지자마자 죽는다.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Crypto: typeof import('expo-crypto') = require('expo-crypto');
+  const nonce = Crypto.randomUUID();
+  const { identityToken, fullName } = await AppleAuthentication.signInAsync({
+    requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+    nonce: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce),
+  }).catch((e: { code?: string }) => {
+    throw e.code === 'ERR_REQUEST_CANCELED' ? new Error('LOGIN_CANCELLED') : e;
+  });
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: identityToken!, nonce });
+  if (error) throw error;
+  // Apple은 이름을 첫 로그인에만 준다. 가입 화면이 닉네임 기본값으로 쓴다. 실패해도 직접 입력하면 된다.
+  if (fullName?.givenName || fullName?.familyName) {
+    await supabase.auth.updateUser({ data: { full_name: AppleAuthentication.formatFullName(fullName) } }).catch(() => undefined);
   }
 }
 

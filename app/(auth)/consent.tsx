@@ -45,13 +45,14 @@ function Row({ children, onMore, moreLabel }: { children: ReactNode; onMore?: ()
 
 // 가입: 닉네임 확인 + 약관 동의를 한 화면에서 한다. 저장 후 '/'로 보내면 resolveEntryRoute가 다음 화면을 고른다.
 export default function Consent() {
-  const { profile, refreshProfile } = useAuth();
+  const { session, profile, refreshProfile } = useAuth();
   const [error, setError] = useState<string>();
   const [open, setOpen] = useState(false);
   const { control, setValue, handleSubmit, formState } = useForm({
     resolver: zodResolver(schema),
     mode: 'onChange',
-    defaultValues: { marketing: false, nickname: profile?.nickname ?? '' }, // SNS 닉네임이 미리 채워져 있다
+    // SNS 닉네임이 미리 채워져 있다. Apple 이름은 가입 뒤에 도착해 프로필이 아니라 계정 메타데이터에 있다.
+    defaultValues: { marketing: false, nickname: profile?.nickname || (session?.user.user_metadata.full_name ?? '').slice(0, 12) },
   });
   const v = useWatch({ control });
   const all = ALL.every((k) => v[k] === true);
