@@ -406,6 +406,10 @@ export const api = {
   },
 
   async saveExpense(payload: SaveExpensePayload, expectedVersion: number | null): Promise<{ id: string; version: number }> {
+    // 서버는 캐시(fx_rates)만 읽으므로 결제일 고시를 먼저 채운다. 조회가 실패해도 저장은 막지 않는다.
+    if (payload.currency !== 'KRW' && payload.krw_charged == null && payload.manual_rate == null) {
+      await api.fxRate(payload.paid_local_date, payload.currency).catch(() => {});
+    }
     const r = unwrap(
       await supabase.rpc('save_expense', {
         p_payload: payload as unknown as Json,

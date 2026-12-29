@@ -46,10 +46,10 @@ function minusDays(date: string, n: number): string {
 export async function resolveRate(deps: Deps, date: string, currency: string): Promise<RateResult> {
   if (currency === 'KRW') return { base_date: date, rate: 1, source: 'krw' };
   const today = kstToday(deps.now);
-  if (date > today) return { status: 'pending' };
+  const from = date > today ? today : date; // 현지 날짜가 KST보다 하루 앞설 수 있다
   try {
     for (let i = 0; i <= LOOKBACK_DAYS; i++) {
-      const day = minusDays(date, i);
+      const day = minusDays(from, i);
       let map = await deps.readCache(day);
       if (!map) {
         const rows = await deps.fetchDay(day);

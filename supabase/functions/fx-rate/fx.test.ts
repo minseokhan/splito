@@ -80,10 +80,10 @@ Deno.test('오늘 고시 전이고 이전도 없으면 pending', async () => {
   assertEquals(await resolveRate(fakeDeps(NOW, {}).deps, '2026-10-30', 'USD'), { status: 'pending' });
 });
 
-Deno.test('KST 오늘보다 뒤 날짜는 pending(조회 안 함)', async () => {
-  const f = fakeDeps(NOW, { '2026-10-31': DAY });
-  assertEquals(await resolveRate(f.deps, '2026-10-31', 'USD'), { status: 'pending' });
-  assertEquals(f.fetched, []);
+Deno.test('KST 오늘보다 뒤 날짜는 오늘 기준으로 찾는다(현지 날짜가 하루 앞설 수 있음)', async () => {
+  const f = fakeDeps(NOW, { '2026-10-30': DAY });
+  assertEquals(await resolveRate(f.deps, '2026-10-31', 'USD'), { base_date: '2026-10-30', rate: 1328.5, source: 'kexim' });
+  assertEquals(f.fetched, ['2026-10-30']);
 });
 
 Deno.test('fetch 실패(null)·예외는 pending', async () => {

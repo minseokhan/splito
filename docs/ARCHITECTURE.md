@@ -280,7 +280,7 @@ create index on room_members (user_id) where left_at is null;
 | 함수 | 요청 → 응답 | 비고 |
 |------|------------|------|
 | `parse-expense` | `{room_id, kind:'image'|'text', storage_path?, text?}` → `{is_receipt, merchant, paid_local_date, paid_local_time, currency, currency_ambiguous, total, krw_charged, card_last4, items:[{name_original,name_ko,quantity,amount,confidence}], confidence}` | 클라이언트 타임아웃 30초. 서버는 zod 실패나 `stop_reason='max_tokens'`이면 1회 재요청 후 실패로 처리한다. 긴 영수증이 잘리면 총액 박스로 대신한다. 클라이언트는 **자동 재시도하지 않는다**(비용) |
-| `fx-rate` | `{date, currency}` → `{base_date, rate, source}` 또는 `{status:'pending'|'unsupported'}` | 날짜가 KST 오늘보다 뒤면 pending(현지 날짜가 KST보다 하루 앞설 수 있음). 캐시에 없으면 그날 전 통화를 한 번에 조회해 저장한다. 처리할 것: `JPY(100)`·`IDR(100)`은 100으로 나누고, `deal_bas_r`의 쉼표를 파싱하고, CNY는 CNH로 매핑한다. 과거 날짜는 최대 10일 거슬러 찾고, 오늘이면서 고시 전이면 pending이다. SSL·네트워크 실패도 pending이다 |
+| `fx-rate` | `{date, currency}` → `{base_date, rate, source}` 또는 `{status:'pending'|'unsupported'}` | 날짜가 KST 오늘보다 뒤면 오늘 기준으로 찾는다(현지 날짜가 KST보다 하루 앞설 수 있음). 캐시에 없으면 그날 전 통화를 한 번에 조회해 저장한다. 처리할 것: `JPY(100)`·`IDR(100)`은 100으로 나누고, `deal_bas_r`의 쉼표를 파싱하고, CNY는 CNH로 매핑한다. 고시가 없는 날(오늘 고시 전 포함)은 최대 10일 거슬러 찾는다. SSL·네트워크 실패는 pending이다 |
 | `delete-account` | `{confirm_text}` → `{ok}` / 에러 `ACCOUNT_HAS_BALANCE` | 모든 활성 방에서 `room_balances(…, true)` 기준 net = 0이고 환율 대기 지출이 0건인지 확인한 뒤 `auth.admin.deleteUser(id, true)`(soft)로 지우고, profile 익명화·계좌 삭제·푸시 토큰 삭제를 한다 |
 
 ## 6. 데이터 흐름
@@ -361,7 +361,7 @@ room_balances(room_id, false) → 사람별 net(화면용, 확인 대기 송금 
 | `PARSE_TIMEOUT`·`PARSE_FAILED`·`PARSE_INVALID` | AI 실패 | 영수증을 읽지 못했어요 | 다시 시도(수동) / 직접 입력, 사진 유지 |
 | `AI_QUOTA_EXCEEDED` | 일일 한도 초과 | 오늘 자동 인식을 다 썼어요 | 직접 입력 |
 | `UPLOAD_FAILED`·`UPLOAD_INVALID` | 업로드 실패 | 사진을 올리지 못했어요 | 기기에 보관하고 다시 시도 |
-| `FX_PENDING` | 환율 조회 실패·고시 전 | 환율을 아직 가져오지 못했어요. 나중에 다시 확정할게요 | 대기 배지 / 수동 입력 |
+| `FX_PENDING` | 환율 조회 실패 | 환율을 아직 가져오지 못했어요. 나중에 다시 확정할게요 | 대기 배지 / 수동 입력 |
 | `FX_UNSUPPORTED` | 미고시 통화 | 이 통화는 자동 환율이 없어요 | 방 수동 환율 입력 |
 | `DATE_IN_FUTURE` | 미래 결제일 | 결제일이 미래로 되어 있어요 | 날짜 수정 |
 | `AMOUNT_INVALID` | 원본 합계 ≤ 0, 송금액 ≤ 0 | 금액을 확인해 주세요 | 수정 |
@@ -397,7 +397,7 @@ room_balances(room_id, false) → 사람별 net(화면용, 확인 대기 송금 
 | 속성 테스트 | jest(TS 참조 구현 → SQL 결과와 대조) | 무작위 방에서 잔액 합 0, 송금 ≤ N−1, 송금안 적용 후 0, 입력 순서를 섞어도 결과 동일 |
 | `src/lib/*` | jest | matching 결정성, money 배분, 금액 표기, 초대 URL 정규식, 중복 점수, 에러 메시지 매핑 |
 | RLS | pgTAP | 비멤버 읽기 거부, **멤버의 직접 INSERT·UPDATE·DELETE 거부**, 나간 멤버 거부, 계좌 마스킹·조회 조건, Storage 경로 정책 |
-| `fx-rate` | Deno test | JPY(100)·IDR(100) 정규화, 쉼표 파싱, CNY → CNH, 주말·연휴 10일 거슬러 찾기, 11일째 pending, 고시 전 pending, 미래 날짜, KRW, x.5 반올림 |
+| `fx-rate` | Deno test | JPY(100)·IDR(100) 정규화, 쉼표 파싱, CNY → CNH, 주말·연휴 10일 거슬러 찾기, 11일째 pending, 고시 전이면 직전 고시일, 미래 날짜는 오늘 기준, KRW, x.5 반올림 |
 | `parse-expense` | Deno test(Claude 모킹) + 수동 영수증 세트 | zod 실패·잘림·타임아웃, 경로 정규식 위반, 한도 초과, 세금·할인 줄 → 조정 박스, 통화 모호, 연도 없는 날짜, 인젝션 문구 |
 | 동시성 | pgTAP | 동시 저장 → `VERSION_CONFLICT`, 송금 이중 기록 → 1건, 나가기와 저장 경합 |
 | 화면 | @testing-library/react-native | 동의 화면 필수 체크, 확인 화면 합계 표시, 에러 코드별 메시지 |
