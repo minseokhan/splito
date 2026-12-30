@@ -77,7 +77,6 @@
 | 여행 패스·결제 | 주석 처리함 | 결제 연동 후 켠다. `결제 숨김`으로 검색 |
 | Apple 로그인 | 구현 예정 | 지금은 버튼이 "준비 중"만 띄운다(`app/(auth)/login.tsx`). `feat-apple-login` 브랜치 |
 | 통계 탭 | **아직 주석 처리 안 함** | "준비 중" 안내만 있다(`app/(app)/stats.tsx`). 여행 안의 '내 통계'와는 다른 화면이다 |
-| 여행 상세 검색 버튼 | **아직 주석 처리 안 함** | "준비 중" 토스트만 띄운다(`app/(app)/rooms/[roomId]/index.tsx`) |
 
 - CRITICAL: 주석 처리된 패키지·결제 코드와, 그 때문에 지금 안 쓰이는 파일(`src/components/PassSheets.tsx`, `src/lib/pass.ts`, `src/services/hanatour.ts` 등)을 죽은 코드로 보고 지우지 말 것. 나중에 다시 켠다.
 - 다시 켤 때는 주석을 푸는 것 말고 임시로 넣은 값도 되돌린다.

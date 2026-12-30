@@ -41,6 +41,7 @@ import { useToast } from '@/components/Toast';
 import { ScheduleDetailSheet } from '@/components/trip/ScheduleDetailSheet';
 import { ScheduleEmpty } from '@/components/trip/ScheduleEmpty';
 import { SwitchTip, useTipOnce } from '@/components/trip/ScheduleTip';
+import { TripSearchSheet } from '@/components/trip/TripSearchSheet';
 import { useAuth } from '@/hooks/useAuth';
 import {
   useDeleteScheduleItem,
@@ -68,6 +69,7 @@ import { colors } from '@/theme/tokens';
 
 // Modal 두 개를 연달아 띄우면 iOS가 뒤의 것을 무시한다. 팝오버가 닫히는 시간만큼 미룬다.
 const AFTER_POPOVER_MS = 300;
+const NO_EXPENSES: FeedRow[] = [];
 
 // 기기 현지 날짜.
 function localToday(): string {
@@ -219,6 +221,20 @@ export default function RoomHome() {
       }),
     [scheduleItems, scheduleRows, hiddenIds, room?.startDate, room?.endDate],
   );
+  const [searching, setSearching] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  const summaryH = useRef(0);
+  // 검색에서 고른 일정: 일정표의 그 날짜로 옮기고 날짜 탭이 맨 위에 오게 한 뒤 상세 시트를 띄운다.
+  const openFoundSchedule = (id: string) => {
+    const key = scheduleDays.find((d) => d.cards.some((c) => c.item.id === id))?.key;
+    setView('sched');
+    setActiveTab(days.find((d) => d.key === key)?.key ?? 'all'); // 기간 밖 일정은 탭이 없다
+    // 시트 두 장을 연달아 띄우면 iOS가 뒤의 것을 무시한다. 검색 시트가 올라간 뒤에 연다.
+    afterSheet(() => {
+      scrollRef.current?.scrollTo({ y: summaryH.current, animated: true });
+      setDetailId(id);
+    });
+  };
   // 일정 상세 시트(노션 42번 ①). 행을 누르면 열린다.
   const [detailId, setDetailId] = useState<string | null>(null);
   const detailDay = scheduleDays.find((d) => d.cards.some((c) => c.item.id === detailId));
@@ -315,11 +331,10 @@ export default function RoomHome() {
           {!!period && <Text className="text-13 leading-[18px] text-ink-300">{period}</Text>}
         </View>
       </View>
-      {/* 검색 범위는 아직 정하지 않았다(노션 19번 질문 사항) */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="검색"
-        onPress={() => toast('검색은 준비 중이에요')}
+        onPress={() => setSearching(true)}
         className="h-10 w-10 items-center justify-center rounded-full"
       >
         <Icon as={Search} size={22} color={colors.ink.DEFAULT} />
@@ -338,7 +353,7 @@ export default function RoomHome() {
   // 요약 카드(노션 19번 ①): canvas(회색) · 둥글기 16 · 안쪽 위·좌우 16 / 아래 12 · 총 지출 줄과 버튼 묶음 사이 14.
   // 카드 아래 → 날짜 탭 12(원본: 간격 16 − 탭 margin-top 4).
   const summary = (
-    <View className="px-5 pb-3 pt-1">
+    <View className="px-5 pb-3 pt-1" onLayout={(e) => (summaryH.current = e.nativeEvent.layout.height)}>
       <View className="rounded-box bg-canvas px-4 pb-3 pt-4">
         <View className="flex-row items-start justify-between gap-3">
           <View className="min-w-0 flex-1">
@@ -589,6 +604,7 @@ export default function RoomHome() {
     <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
       {topBar}
       <ScrollView
+        ref={scrollRef}
         stickyHeaderIndices={[1]}
         refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} />}
       >
@@ -663,6 +679,22 @@ export default function RoomHome() {
           const date = entryDate(dayKeyOfIndex(detailDay?.dayIndex ?? 0, room.startDate), localToday());
           if (id) router.push({ pathname: '/rooms/[roomId]/expenses/new', params: { roomId, scheduleId: id, date } });
         }}
+      />
+
+      <TripSearchSheet
+        visible={searching}
+        onClose={() => setSearching(false)}
+        recentKey={`splito:recent-search:${roomId}:${myId}`}
+        days={scheduleDays}
+        expenses={feed.data ?? NO_EXPENSES}
+        startDate={room.startDate}
+        endDate={room.endDate}
+        ready={!!feed.data && !!scheduleQuery.data}
+        payerName={(r) => (r.payerKind === 'pool' ? '공금' : (members.find((m) => m.id === r.payerMemberId)?.name ?? '참여자'))}
+        onOpenSchedule={openFoundSchedule}
+        onOpenExpense={(expenseId) =>
+          router.push({ pathname: '/rooms/[roomId]/expenses/[expenseId]', params: { roomId, expenseId } })
+        }
       />
 
       {openSpotData && (
