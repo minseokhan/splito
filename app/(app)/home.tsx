@@ -30,7 +30,9 @@ const CARD_GAP = 12;
 const TAB = { fontVariant: ['tabular-nums' as const] };
 
 const goRoom = (roomId: string) => router.push({ pathname: '/rooms/[roomId]', params: { roomId } });
-const goCreate = () => router.push('/rooms/start');
+// 패키지 숨김(하나투어 API 연동 전, 스토어 심사용): 선택지가 '직접 만들기' 하나뿐이라 선택 화면을 건너뛴다.
+// const goCreate = () => router.push('/rooms/start');
+const goCreate = () => router.push('/rooms/new');
 // 참여 코드 6자리 → 초대 확인(join 시트가 코드 입력도 받는다).
 const goJoin = () => router.push({ pathname: '/join/[token]', params: { token: 'code' } });
 

@@ -12,7 +12,8 @@ export default function NewRoom() {
 
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-white">
-      <NavBar title="직접 만들기" />
+      {/* 패키지 숨김 동안은 홈에서 바로 온다. 선택 화면이 돌아오면 title="직접 만들기" */}
+      <NavBar title="새 여행" />
       <RoomForm
         heading="어디로 떠나나요?"
         submitLabel="만들기"

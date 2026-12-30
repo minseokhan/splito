@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { EditPencil, NavArrowRight, Suitcase } from 'iconoir-react-native';
+import { EditPencil, NavArrowRight /* , Suitcase */ } from 'iconoir-react-native';
 import type { ComponentType } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -56,13 +56,14 @@ export default function StartRoom() {
           description="여행 이름과 통화만 정하면 바로 시작해요"
           onPress={() => router.push('/rooms/new')}
         />
+        {/* 패키지 숨김(하나투어 API 연동 전, 스토어 심사용)
         <Card
           icon={Suitcase}
           title="패키지 예약 불러오기"
           badge="하나투어"
           description="예약번호로 일정과 선결제 금액을 불러와요"
           onPress={() => router.push('/rooms/booking')}
-        />
+        /> */}
       </View>
     </SafeAreaView>
   );

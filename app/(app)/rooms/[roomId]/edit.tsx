@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Download, InfoCircle, Link as LinkIcon, NavArrowRight, Page, Plus, RefreshDouble, Sparks, Trash, XmarkCircle } from 'iconoir-react-native';
+import { Download, InfoCircle, Link as LinkIcon, NavArrowRight, Page, Plus, RefreshDouble, /* Sparks, */ Trash, XmarkCircle } from 'iconoir-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,16 +9,17 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Icon } from '@/components/Icon';
 import { InviteSheet } from '@/components/InviteSheet';
 import { NavBar } from '@/components/NavBar';
-import { PassSheet } from '@/components/PassSheets';
+// 결제 숨김(여행 패스 결제 연동 전)
+// import { PassSheet } from '@/components/PassSheets';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { RoomForm } from '@/components/RoomForm';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useRefetchBooking, useTripBooking, useUnlinkBooking } from '@/hooks/useBooking';
-import { useDeleteRoom, useRemoveMember, useRoom, useRoomMembers, useRoomPass, useUpdateRoom } from '@/hooks/useRooms';
+import { useDeleteRoom, useRemoveMember, useRoom, useRoomMembers, /* useRoomPass, */ useUpdateRoom } from '@/hooks/useRooms';
 import { useSettlePlan } from '@/hooks/useSettlement';
 import { toUserError } from '@/lib/errors';
-import { DEMO_AI_USED, passRow } from '@/lib/pass';
+// import { DEMO_AI_USED, passRow } from '@/lib/pass';
 import { formatKrw } from '@/lib/money';
 import { exportExpenses, type ExportFormat } from '@/services/exportExpenses';
 import { lookupBooking } from '@/services/hanatour';
@@ -53,15 +54,16 @@ export default function EditRoom() {
   const { data: balances, me, plan = [] } = useSettlePlan(roomId);
   const kick = useRemoveMember(roomId);
   const isOwner = room?.owner_id === myId;
-  const { data: passRec } = useRoomPass(roomId);
-  const passInfo = passRow({
-    on: !!passRec,
-    used: DEMO_AI_USED,
-    owner: isOwner,
-    paidBy: members.find((m) => m.id === passRec?.paid_by_member_id)?.name,
-    splitDone: passRec?.split,
-  });
-  const [passOpen, setPassOpen] = useState(false);
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const { data: passRec } = useRoomPass(roomId);
+  // const passInfo = passRow({
+  //   on: !!passRec,
+  //   used: DEMO_AI_USED,
+  //   owner: isOwner,
+  //   paidBy: members.find((m) => m.id === passRec?.paid_by_member_id)?.name,
+  //   splitDone: passRec?.split,
+  // });
+  // const [passOpen, setPassOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   // 멤버 화면과 같은 기준: QR로만 들어온 사람은 동행이 아니다
   const active = members.filter((m) => !m.leftAt && !m.spotOnly);
@@ -127,6 +129,7 @@ export default function EditRoom() {
         >
           {/* 여행 패스: room_passes에 행이 있으면 이용 중. AI 사용 건수는 아직 시안 값이다(src/lib/pass.ts). */}
           {/* 시안: 섹션 라벨은 위 10·좌우 4, 라벨↔카드 12. 카드는 흰 바탕 radius 20, 테두리·그림자 없음 */}
+          {/* 결제 숨김(여행 패스 결제 연동 전)
           <View className="gap-3">
             <Text className="px-1 pt-2.5 font-semibold text-13 text-ink-500">여행 패스</Text>
             <View className="flex-row items-center gap-3 rounded-card bg-white px-5 py-[18px]">
@@ -147,7 +150,7 @@ export default function EditRoom() {
                 </Pressable>
               )}
             </View>
-          </View>
+          </View> */}
           <View className="gap-3">
             <View className="flex-row items-center justify-between px-1 pt-2.5">
               <Text className="font-semibold text-13 text-ink-500">참여자 {active.length}명</Text>
@@ -364,6 +367,7 @@ export default function EditRoom() {
         </View>
       </BottomSheet>
       <InviteSheet roomId={roomId} visible={inviteOpen} onClose={() => setInviteOpen(false)} />
+      {/* 결제 숨김(여행 패스 결제 연동 전)
       <PassSheet
         visible={passOpen}
         owner={isOwner}
@@ -374,7 +378,7 @@ export default function EditRoom() {
           toast('결제는 곧 열려요');
         }}
         onRequest={() => setPassOpen(false)}
-      />
+      /> */}
     </SafeAreaView>
   );
 }

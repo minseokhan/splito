@@ -67,6 +67,22 @@
 - 시뮬레이터 화면 이동에 앱 경로 딥링크(`splito://rooms/<id>/...`)를 `simctl openurl`로 열지 않는다. dev client는 이 링크로 화면을 열지 못한다. 재연결은 `splito://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081`만 쓴다.
 - 앱이 바뀐 코드를 반영하지 않으면, 먼저 Metro가 살아 있는지(`lsof -iTCP:8081 -sTCP:LISTEN`) 확인한다. 꺼진 Metro는 핫 리로드를 못 하고, 앱은 예전 번들로 계속 돈다.
 
+## 스토어 심사용 기능 상태 (2026-12-30)
+애플 심사는 미완성 기능을 반려하므로, 미완성 기능은 코드를 지우지 않고 주석 처리로 숨긴다. 상태가 바뀌면 이 표를 같이 고친다.
+
+| 기능 | 상태 | 비고 |
+|---|---|---|
+| 패키지 여행(하나투어) | 주석 처리함 | API 연동 후 켠다. `패키지 숨김`으로 검색 |
+| 여행 패스·결제 | 주석 처리함 | 결제 연동 후 켠다. `결제 숨김`으로 검색 |
+| Apple 로그인 | 구현 예정 | 지금은 버튼이 "준비 중"만 띄운다(`app/(auth)/login.tsx`). `feat-apple-login` 브랜치 |
+| 통계 탭 | **아직 주석 처리 안 함** | "준비 중" 안내만 있다(`app/(app)/stats.tsx`). 여행 안의 '내 통계'와는 다른 화면이다 |
+| 여행 상세 검색 버튼 | **아직 주석 처리 안 함** | "준비 중" 토스트만 띄운다(`app/(app)/rooms/[roomId]/index.tsx`) |
+
+- CRITICAL: 주석 처리된 패키지·결제 코드와, 그 때문에 지금 안 쓰이는 파일(`src/components/PassSheets.tsx`, `src/lib/pass.ts`, `src/services/hanatour.ts` 등)을 죽은 코드로 보고 지우지 말 것. 나중에 다시 켠다.
+- 다시 켤 때는 주석을 푸는 것 말고 임시로 넣은 값도 되돌린다.
+  - 패키지: `home.tsx`의 `goCreate` 경로(`/rooms/start`), `rooms/new.tsx` 제목, `useTripBooking`의 `enabled: false`, `api.ts`의 `hasBooking: false`, 두 `_layout.tsx`의 `Stack.Protected guard={false}`.
+  - 결제: `my-stats.tsx`의 `const locked = false`(지금은 내 통계를 모두에게 무료로 연다), `expenses/new.tsx`의 `const select = onSelect`.
+
 ## 명령어
 npm run lint                 # eslint . --max-warnings=0
 npm run build                # tsc --noEmit (Expo에는 웹식 build가 없으므로 타입 검사로 대체)
