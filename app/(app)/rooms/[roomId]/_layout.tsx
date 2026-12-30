@@ -14,6 +14,10 @@ export default function RoomLayout() {
       <Stack.Screen name="expenses/new" options={{ presentation: 'transparentModal', animation: 'fade' }} />
       {/* 투명 모달(방법 선택) 위로 그냥 push하면 iOS가 카드 시트로 띄운다. 꽉 찬 화면으로 덮는다. */}
       <Stack.Screen name="expenses/voice" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      {/* 패키지 숨김(하나투어 API 연동 전, 스토어 심사용): 딥링크로도 못 열게 막는다. */}
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="prepay" />
+      </Stack.Protected>
     </Stack>
   );
 }

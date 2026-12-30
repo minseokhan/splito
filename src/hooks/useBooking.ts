@@ -4,7 +4,8 @@ import { api } from '@/services/api';
 import type { RoomId } from '@/types/domain';
 
 export const useTripBooking = (roomId: RoomId) =>
-  useQuery({ queryKey: ['room', roomId, 'booking'], queryFn: () => api.tripBooking(roomId) });
+  // 패키지 숨김(하나투어 API 연동 전, 스토어 심사용): enabled: false를 지우면 방 설정의 예약 카드·패키지 일정 표시가 돌아온다.
+  useQuery({ queryKey: ['room', roomId, 'booking'], queryFn: () => api.tripBooking(roomId), enabled: false });
 
 export const useScheduleItems = (roomId: RoomId) =>
   useQuery({ queryKey: ['room', roomId, 'schedule'], queryFn: () => api.scheduleItems(roomId) });

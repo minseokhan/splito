@@ -144,7 +144,8 @@ export default function RoomHome() {
       r.payerKind === 'pool' ? '공금' : (members.find((m) => m.id === r.payerMemberId)?.name ?? '참여자');
     return (feed.data ?? []).map((r) => {
       const local = r.currency !== 'KRW';
-      const prepay = r.flags.includes('auto_prepay');
+      // 패키지 숨김(하나투어 API 연동 전, 스토어 심사용)
+      // const prepay = r.flags.includes('auto_prepay');
       return {
         id: r.id,
         scheduleId: r.scheduleId,
@@ -159,7 +160,7 @@ export default function RoomHome() {
           r.itemNames,
           r.category,
         ),
-        who: `${name(r)} 결제${prepay ? ' · 하나투어' : ''}`,
+        who: `${name(r)} 결제`, // ${prepay ? ' · 하나투어' : ''}
         category: r.category,
         // 외화 크게 + 원화 작게 / 원화 결제는 원화만(노션 11번)
         main: local ? formatForeign(r.amountOriginal, r.currency) : formatKrw(r.krwAmount ?? 0),

@@ -8,13 +8,14 @@ import { BudgetCard } from '@/components/BudgetCard';
 import { CoachCard, CoachSheet } from '@/components/CoachSheet';
 import { formatKrw } from '@/components/Money';
 import { NavBar } from '@/components/NavBar';
-import { BudgetExplainerSheet, PassLockBar, PassLockCard, PassSheet } from '@/components/PassSheets';
+// 결제 숨김(여행 패스 결제 연동 전)
+// import { BudgetExplainerSheet, PassLockBar, PassLockCard, PassSheet } from '@/components/PassSheets';
 import { CategoryCard, CompareCard, MatesCard, type MateRow } from '@/components/StatsCharts';
 import { useToast } from '@/components/Toast';
 import { api } from '@/services/api';
 import { useApplyBudgetPlan, useMyBudget, useMyShares } from '@/hooks/useBudget';
 import { useAuth } from '@/hooks/useAuth';
-import { useMyRooms, useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
+import { useMyRooms, /* useRoom, */ useRoomMembers /* , useRoomPass */ } from '@/hooks/useRooms';
 import { useBalances } from '@/hooks/useSettlement';
 import {
   ALLOC_CATEGORIES,
@@ -32,7 +33,7 @@ import {
   type CheerVersion,
 } from '@/lib/budget';
 import { categoryLabel, type CategoryCode } from '@/lib/category';
-import { hiddenCount, maskWon, type PassReason } from '@/lib/pass';
+// import { hiddenCount, maskWon, type PassReason } from '@/lib/pass';
 import { memberColor } from '@/theme/tokens';
 import type { BudgetPlan, Krw, MyShare } from '@/types/domain';
 
@@ -63,14 +64,17 @@ export default function MyStats() {
   const { data: balances } = useBalances(roomId);
   const applyPlan = useApplyBudgetPlan(roomId);
   const myId = useAuth().session?.user.id;
-  const { data: roomRow } = useRoom(roomId);
-  const owner = roomRow?.owner_id === myId;
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const { data: roomRow } = useRoom(roomId);
+  // const owner = roomRow?.owner_id === myId;
   // 여행 패스 없음(무료)이면 일부 금액을 가린다. 불러오는 동안은 잠그지 않는다(잠금 화면이 깜빡이지 않게).
-  const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
-  const locked = passLoaded && !passRec;
-  const [pass, setPass] = useState<{ reason: PassReason | null } | null>(null);
-  const [explainOpen, setExplainOpen] = useState(false);
-  const openPass = () => (owner ? setPass({ reason: 'stats' }) : toast('방장에게 결제 요청을 보냈어요'));
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
+  // const locked = passLoaded && !passRec;
+  const locked = false; // 패스를 살 방법이 없는 동안은 통계를 모두에게 연다
+  // const [pass, setPass] = useState<{ reason: PassReason | null } | null>(null);
+  // const [explainOpen, setExplainOpen] = useState(false);
+  // const openPass = () => (owner ? setPass({ reason: 'stats' }) : toast('방장에게 결제 요청을 보냈어요'));
 
   const [day, setDay] = useState('all');
   const [catSheet, setCatSheet] = useState<CategoryCode | null>(null);
@@ -207,17 +211,18 @@ export default function MyStats() {
       </ScrollView>
 
       <ScrollView contentContainerClassName={`gap-3 px-4 pt-1 ${locked ? 'pb-[120px]' : 'pb-12'}`}>
+        {/* 결제 숨김(여행 패스 결제 연동 전)
         {locked ? (
           <PassLockCard owner={owner} onStart={openPass} onExplain={() => setExplainOpen(true)} />
-        ) : (
+        ) : ( */}
           <>
             <BudgetCard stats={stats} cheer={cheer} onSetBudget={goBudget} />
             {coach && <CoachCard card={coach} onPress={openCoach} />}
           </>
-        )}
+        {/* )} */}
         <CompareCard
           locked={locked}
-          top={locked ? maskWon(compare.top).text : compare.top}
+          top={compare.top /* locked ? maskWon(compare.top).text : compare.top */}
           bottom={compare.bottom}
           daily={daily}
           baseline={dailyBaseline(stats.budget, stats.N)}
@@ -225,10 +230,11 @@ export default function MyStats() {
           selected={selectedIndex}
           diffRows={diffRows}
         />
-        <CategoryCard rows={catRows} onPick={setCatSheet} locked={locked} onLocked={openPass} />
-        {mates.length > 0 && <MatesCard rows={mates} onLocked={openPass} />}
+        <CategoryCard rows={catRows} onPick={setCatSheet} locked={locked} /* onLocked={openPass} */ />
+        {mates.length > 0 && <MatesCard rows={mates} /* onLocked={openPass} */ />}
       </ScrollView>
 
+      {/* 결제 숨김(여행 패스 결제 연동 전)
       {locked && (
         <PassLockBar
           owner={owner}
@@ -240,7 +246,8 @@ export default function MyStats() {
             others: mates.filter((m) => m.masked).length,
           })}
         />
-      )}
+      )} */}
+      {/* 결제 숨김(여행 패스 결제 연동 전)
       <BudgetExplainerSheet
         visible={explainOpen}
         owner={owner}
@@ -249,7 +256,8 @@ export default function MyStats() {
           setExplainOpen(false);
           openPass();
         }}
-      />
+      /> */}
+      {/* 결제 숨김(여행 패스 결제 연동 전)
       <PassSheet
         visible={!!pass}
         reason={pass?.reason}
@@ -264,7 +272,7 @@ export default function MyStats() {
           setPass(null);
           toast('방장에게 결제 요청을 보냈어요');
         }}
-      />
+      /> */}
 
       <CategorySheet
         code={catSheet}

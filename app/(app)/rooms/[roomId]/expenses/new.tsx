@@ -10,15 +10,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { NavBar } from '@/components/NavBar';
 import { ParsingState } from '@/components/ParsingState';
-import { PassSheet } from '@/components/PassSheets';
+// 결제 숨김(여행 패스 결제 연동 전)
+// import { PassSheet } from '@/components/PassSheets';
 import { BottomBar, PrimaryButton } from '@/components/PrimaryButton';
-import { useToast } from '@/components/Toast';
+// 결제 숨김(여행 패스 결제 연동 전)
+// import { useToast } from '@/components/Toast';
 import { useAuth } from '@/hooks/useAuth';
 import { useScheduleItems } from '@/hooks/useBooking';
-import { useRoom, useRoomMembers, useRoomPass } from '@/hooks/useRooms';
+import { useRoom, useRoomMembers /* , useRoomPass */ } from '@/hooks/useRooms';
 import { toUserError, type UserError } from '@/lib/errors';
 import { defaultCurrency, draftFromParse, emptyDraft, type ExpenseDraft, type ParseResult } from '@/lib/expenseForm';
-import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
+// import { DEMO_AI_USED, FREE_AI_LIMIT, type PassReason } from '@/lib/pass';
 import { formatForeign } from '@/lib/money';
 import { schedulesForParse } from '@/lib/ocr';
 import { autoSelectPayer } from '@/lib/pool';
@@ -62,7 +64,8 @@ export default function NewExpense() {
   const { data: members } = useRoomMembers(roomId);
   // 영수증 인식에 일정 이름을 같이 보내 AI가 같은 가게 일정을 고른다(노션 45번 '✦ 추천', 추가 호출 없음).
   const { data: scheduleItems = [] } = useScheduleItems(roomId);
-  const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const { data: passRec, isSuccess: passLoaded } = useRoomPass(roomId);
 
   const [expenseId] = useState(uuidV4);
   const [phase, setPhase] = useState<Phase>({ kind: 'input' });
@@ -81,9 +84,10 @@ export default function NewExpense() {
             ? router.push({ pathname: '/rooms/[roomId]/expenses/voice', params: { roomId, date: params.date, ...(scheduleId ? { scheduleId } : {}) } })
             : setPicked(m)
         }
-        owner={room?.owner_id === session?.user.id}
-        memberCount={members?.filter((m) => !m.leftAt).length ?? 1}
-        pass={passLoaded ? !!passRec : undefined}
+        // 결제 숨김(여행 패스 결제 연동 전)
+        // owner={room?.owner_id === session?.user.id}
+        // memberCount={members?.filter((m) => !m.leftAt).length ?? 1}
+        // pass={passLoaded ? !!passRec : undefined}
         roomId={roomId}
       />
     );
@@ -346,19 +350,21 @@ const SUB_METHODS: { method: InputMethod; label: string; a11y: string; icon: typ
 // pass: 여행 패스 이용 중인지. 불러오는 중이면 undefined.
 type PickerProps = {
   onSelect: (m: InputMethod) => void;
-  owner: boolean;
-  memberCount: number;
-  pass?: boolean;
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // owner: boolean;
+  // memberCount: number;
+  // pass?: boolean;
   roomId: string;
 };
 
 // 지출 올리기 방법 선택. 11-18 시안에서 'AI 인식 N건 남음' 칩은 삭제됐다(한도를 다 쓰면 고를 때 패스 시트가 뜨는 것은 그대로).
-function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: PickerProps) {
-  const toast = useToast();
-  // 무료 AI 인식 한도(방당 5건). ponytail: 건수 데이터가 아직 없어 시안 값(DEMO_AI_USED)을 쓴다.
-  const used = DEMO_AI_USED;
-  const out = !passOn && used >= FREE_AI_LIMIT;
-  const [pass, setPass] = useState<{ reason: PassReason | null } | null>(null);
+function MethodPicker({ onSelect, /* owner, memberCount, pass: passOn, */ roomId }: PickerProps) {
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const toast = useToast();
+  // // 무료 AI 인식 한도(방당 5건). ponytail: 건수 데이터가 아직 없어 시안 값(DEMO_AI_USED)을 쓴다.
+  // const used = DEMO_AI_USED;
+  // const out = !passOn && used >= FREE_AI_LIMIT;
+  // const [pass, setPass] = useState<{ reason: PassReason | null } | null>(null);
   const insets = useSafeAreaInsets();
   // 기기에 남은 작성 중 지출(시안: 세 칸 아래 '이어서 쓰기' 카드). undefined = 아직 읽는 중.
   // 다 읽은 뒤에 시트를 띄운다 — 먼저 띄우면 시트 높이가 카드 없이 잡혀 카드가 잘린다.
@@ -366,7 +372,9 @@ function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: Pi
   useEffect(() => {
     void loadDraft(roomId).then(setSaved);
   }, [roomId]);
-  const select = (m: InputMethod) => (out && m !== 'manual' ? setPass({ reason: 'ai' }) : onSelect(m));
+  // 결제 숨김(여행 패스 결제 연동 전)
+  // const select = (m: InputMethod) => (out && m !== 'manual' ? setPass({ reason: 'ai' }) : onSelect(m));
+  const select = onSelect;
   if (saved === undefined) return null;
   // 여행 상세 위에 뜨는 바텀시트(11-18 시안 §3). 라우트가 transparentModal이라 뒤의 상세가 스크림 너머로 보인다.
   return (
@@ -420,6 +428,7 @@ function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: Pi
           {saved && <DraftCard stored={saved} onPress={() => router.replace({ pathname: '/rooms/[roomId]/expenses/review', params: { roomId } })} />}
         </ScrollView>
       </Animated.View>
+      {/* 결제 숨김(여행 패스 결제 연동 전)
       <PassSheet
         visible={!!pass}
         reason={pass?.reason}
@@ -434,7 +443,7 @@ function MethodPicker({ onSelect, owner, memberCount, pass: passOn, roomId }: Pi
           setPass(null);
           toast('방장에게 결제 요청을 보냈어요');
         }}
-      />
+      /> */}
     </View>
   );
 }

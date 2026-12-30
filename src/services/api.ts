@@ -256,7 +256,7 @@ export const api = {
       myNet: r.my_net,
       mySpent: r.my_spent,
       totalKrw: r.total_krw,
-      hasBooking: r.has_booking,
+      hasBooking: false, // 패키지 숨김(하나투어 API 연동 전, 스토어 심사용): r.has_booking
     }));
   },
 
