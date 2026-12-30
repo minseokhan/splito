@@ -66,7 +66,7 @@ export function dayIndexOfDate(date: string, startDate: string | null, endDate: 
   return Math.floor((utc(date) - utc(startDate)) / DAY_MS) + 1;
 }
 
-function header(dayIndex: number, startDate: string | null): string {
+export function dayHeader(dayIndex: number, startDate: string | null): string {
   if (dayIndex === 0) return '여행 전';
   const key = dayKeyOfIndex(dayIndex, startDate);
   // 기간이 없으면 날짜를 못 만든다. 그때만 일차로 떨어진다.
@@ -131,7 +131,7 @@ export function buildScheduleDays<E extends SchedulableExpense>({
     out.push({
       key: dayKeyOfIndex(d, startDate),
       dayIndex: d,
-      header: header(d, startDate),
+      header: dayHeader(d, startDate),
       cards,
       hiddenCount,
       extraLabel: d === 0 ? '여행 전 지출' : '그 외 지출',
