@@ -59,6 +59,7 @@
 - `PreToolUse[Edit|Write]`: 소스 파일에 대응하는 테스트가 없으면 편집을 차단한다(TDD 강제).
   - 예외: `app/`(Expo Router 화면), `src/components/`, `src/hooks/`, `src/services/`, `src/theme/`, `types/`, `*.d.ts`, `web/`, 설정·스타일·SQL 파일.
 - `Stop`: 턴이 끝날 때 `lint`/`build`/`test`를 실행하고, 실패하면 수정을 이어가도록 유도한다(`package.json`이 없으면 건너뛴다). 스크립트는 반드시 비대화형으로 끝나야 한다(`--watch` 금지).
+- `Stop`: 레포의 마이그레이션이 로컬 DB에 빠져 있으면 턴 종료를 막는다(`supabase migration up --local`로 맞춘다). 로컬 DB가 꺼져 있으면 건너뛰고, 원격 DB는 검사하지 않는다.
 
 ## Metro(개발 서버) 운용
 - CRITICAL: `app.config.ts`의 `web.output`은 `"single"`로 둔다. `"static"`으로 되돌리지 말 것.
